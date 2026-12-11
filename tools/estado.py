@@ -130,6 +130,26 @@ def main():
     if lost:
         print("  no group: %s (the rubric's seminarios leave them out: give each its group in "
               "anonimizadas/grupos.csv)" % " ".join(lost))
+    if lote:
+        # the class waits for the pilot: until correccion/piloto_aprobado.json exists, a wave holds only
+        # pilot copies (guide, step 4)
+        import piloto
+        rec = piloto.approval(P)
+        if rec is None:
+            pilot = set(piloto.pilot_codes(P))
+            if not pilot:
+                print("NO WAVE: there is no pilot list yet (correccion/piloto.txt). Choose the pilot first: %s"
+                      % espacio.cmd("piloto.py", "."))
+                sys.exit(1)
+            nxt = [c for c in nxt if c in pilot]
+            if not nxt:
+                print("NO WAVE: the pilot is graded and not approved. The whole class waits until the person "
+                      "grading approves the pilot (guide, step 4): %s" % espacio.cmd("piloto.py", "aprobar ."))
+                sys.exit(1)
+            print("  pilot not approved yet: the wave holds only pilot copies")
+        elif piloto.rubric_changed(P, rec):
+            print("  WARNING: rubrica.json changed after the pilot was approved (%s). After the pilot, changes "
+                  "are general rulings with a date; if the rubric itself changed, approve again." % rec.get("fecha"))
     nxt = sorted(nxt, key=tablas.code_order)[:lote] if lote else []
     out = {"fecha": time.strftime("%Y-%m-%d %H:%M"), "carpeta": str(folder), "sin_grupo": lost, **state}
     if (P / "correccion").exists():

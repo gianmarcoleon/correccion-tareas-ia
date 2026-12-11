@@ -75,19 +75,25 @@ def progress(P):
     p1 = os.path.join(corr, "pasada1")
     graded = len([f for f in os.listdir(p1) if re.fullmatch(r"G\d+\.json", f)]) if os.path.isdir(p1) else 0
     dec = os.path.isdir(corr) and any(re.fullmatch(r"decisiones.*\.md", f) for f in os.listdir(corr))
-    done = ("coded copies %d%s; rubrica.json %s; audit %s; pilot list %s; rulings %s; first-pass files %d; "
-            "final notes %s" % (len(codes), " (route: %s)" % mode if mode else "",
+    approved = False   # correccion/piloto_aprobado.json, written by piloto.py aprobar (read here directly)
+    try:
+        approved = bool(json.load(open(os.path.join(corr, "piloto_aprobado.json"), encoding="utf-8")).get("fecha"))
+    except (OSError, ValueError, AttributeError):
+        pass
+    done = ("coded copies %d%s; rubrica.json %s; audit %s; pilot list %s; rulings %s; pilot approved %s; "
+            "first-pass files %d; final notes %s" % (len(codes), " (route: %s)" % mode if mode else "",
                                 "yes" if have("rubrica.json") else "no",
                                 "yes" if os.path.exists(os.path.join(corr, "auditoria.md")) else "no",
                                 "yes" if os.path.exists(os.path.join(corr, "piloto.txt")) else "no",
-                                "yes" if dec else "no", graded,
+                                "yes" if dec else "no", "yes" if approved else "no", graded,
                                 "yes" if os.path.exists(os.path.join(corr, "notas.csv")) else "no"))
     if not codes:
         nxt = "step 0 (ask for what is MISSING and the settings), then the route question and steps 1-2"
     elif not have("rubrica.json"):
         nxt = "step 3 (rubric and audit)"
-    elif not dec:
-        nxt = "step 4 (pilot of 8 to 10 copies; remind the user it is a pilot, not the whole class)"
+    elif not approved:
+        nxt = ("step 4 (pilot of 8 to 10 copies; remind the user it is a pilot, not the whole class; once the "
+               "person grading approves it, record it with %s)" % espacio.cmd("piloto.py", "aprobar ."))
     elif graded < len(codes):
         nxt = "step 4 or 5: run %s to see which copies still need a grader" % espacio.cmd("estado.py", ".")
     elif not have(os.path.join("correccion", "notas.csv")):
