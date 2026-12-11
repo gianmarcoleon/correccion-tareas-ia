@@ -3,7 +3,7 @@
 *English version: [USER_GUIDE.md](USER_GUIDE.md).*
 
 Esta guía es para el profesor que va a corregir las tareas de su asignatura con este paquete y no ha
-usado antes herramientas de IA. Lo normal es corregir solo; si tiene ayudantes, la sección 7.6 cuenta
+usado antes herramientas de IA. Lo normal es corregir solo; si tiene asistentes, la sección 7.6 cuenta
 qué cambia. La guía explica qué instalar, dónde guardar el espacio de trabajo, qué archivos bajar de
 Moodle y dónde ponerlos, cómo empezar, qué le pregunta el sistema en cada paso, cómo devolver las
 notas y los comentarios por Moodle y qué borrar al terminar.
@@ -267,7 +267,7 @@ en el piloto. Si cambia algo después del arranque, escriba la fecha al lado.
 
 | Sección | Qué se decide | Valor recomendado, o cuándo se pregunta |
 |---|---|---|
-| Set-up | El idioma de los comentarios (castellano, català o English) y el trato; anonimizar o no; quién corrige (usted solo, o con ayudantes y sus seminarios); cómo se contestan las dudas; la escala de la nota | Las cuatro primeras, en la primera pantalla; las dudas, en pantalla; la nota, sobre 10 |
+| Set-up | El idioma de los comentarios (castellano, català o English) y el trato; anonimizar o no; quién corrige (usted solo, o con asistentes y sus seminarios); cómo se contestan las dudas; la escala de la nota | Las cuatro primeras, en la primera pantalla; las dudas, en pantalla; la nota, sobre 10 |
 | Comments students read | El tono, la extensión, qué dice el comentario de una respuesta correcta, si un comentario puede dar la respuesta, qué palabras no usar | Neutro y explicativo; una o dos frases; «Correcto.»; sí, con el valor correcto. Se confirma otra vez en el paso 3 |
 | Late work | La penalización (los programas aplican solo una: la mitad de la nota) y quién excusa un retraso | La mitad de la nota; usted |
 | Submissions by e-mail | Cómo se identifica el grupo de una entrega por correo | El grupo en el nombre del archivo |
@@ -289,7 +289,7 @@ Desde la segunda tarea, la sesión le enseña en pocas líneas las decisiones de
 una sola pregunta: «¿Mantenemos las decisiones de la tarea anterior?», con «Mantenerlas todas
 (Recomendado)», «Cambiar algunas» o «Empezar de cero» (los valores recomendados de la plantilla, con la
 primera pantalla). Si hay varias tareas anteriores, pregunta también de cuál copiarlas, y si corregía
-con ayudantes, si siguen siendo los mismos. Con «Cambiar algunas», usted marca qué grupos de preguntas
+con asistentes, si siguen siendo los mismos. Con «Cambiar algunas», usted marca qué grupos de preguntas
 quiere repetir: idioma y trato, anonimizar, quién corrige, dudas, escala y retrasos, copia e IA,
 comentarios y reglas de corrección, grupos y estudiantes sin grupo.
 
@@ -538,11 +538,11 @@ preguntar por esas filas) y guarda una copia de seguridad y un registro. Despué
 cambiado, con su nota anterior y la nueva: léala. Si casi todas las filas mantuvieron la propuesta del
 corrector, avisa, y conviene mirar usted unas cuantas copias. Nada se decide solo por el chat.
 
-### 7.6. Solo o con ayudantes
+### 7.6. Solo o con asistentes
 
 Corregir solo es lo normal: hay una tabla de cada tipo y todas las decisiones son suyas.
 
-Si tiene ayudantes, elija «Con asistentes» en la primera pantalla de ajustes y escriba una línea por
+Si tiene asistentes, elija «Con asistentes» en la primera pantalla de ajustes y escriba una línea por
 asistente con sus seminarios, por ejemplo «Ana: S101, S102». Si usted lleva algunos seminarios, póngase
 también en una línea. La sesión lo guarda en `correccion/tas.csv`. Entonces:
 
@@ -671,7 +671,7 @@ Hay dos formas de probarlo:
 
   Al final dice dónde está la carpeta de la tarea de prueba, para que mire las notas, los PDF comentados
   y los archivos para Moodle. Admite estas opciones: `--ruta B` (sin anonimizar; por defecto anonimiza),
-  `--solo` (una persona corrige sola; por defecto hay dos ayudantes inventados), `--segunda-pasada` (hace
+  `--solo` (una persona corrige sola; por defecto hay dos asistentes inventados), `--segunda-pasada` (hace
   la segunda pasada en lugar de saltarla) y una carpeta propia en lugar de la temporal, por ejemplo
   `~/prueba-ejemplo`.
 - **Con la IA de verdad.** Con `--solo-preparar`, el programa se detiene cuando las copias están
