@@ -43,6 +43,19 @@ def is_task(folder):
     return same(os.path.dirname(os.path.abspath(folder)), TAREAS) and os.path.isdir(folder)
 
 
+ACTIVE = os.path.join(WORKSPACE, ".tarea_activa")   # the task being graded; tools/guardia.py reads it
+
+
+def set_active(folder):
+    """Record which task the session works on (arranque.py and nueva_tarea.py do it). The privacy
+    hook then refuses to read or run anything in another task's folder."""
+    try:
+        with open(ACTIVE, "w", encoding="utf-8") as f:
+            f.write(os.path.basename(os.path.abspath(folder)) + "\n")
+    except OSError:
+        pass
+
+
 def workspace_problem():
     """What is missing from the workspace itself (None if nothing)."""
     lack = [f for f in ("GRADING_GUIDE.md",) if not os.path.exists(os.path.join(WORKSPACE, f))]

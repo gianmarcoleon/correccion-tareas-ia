@@ -160,6 +160,7 @@ def main():
                  "(%s). Create one from the workspace with: python -I tools/nueva_tarea.py \"<name>\" "
                  "(list them with --lista), then run this from inside it: cd \"tareas/<name>\" && "
                  "python -I ../../tools/arranque.py ." % (P, espacio.WORKSPACE))
+    espacio.set_active(P)   # from now on the privacy hook keeps the session inside this task
     lines = []
 
     def say(state, what, note=""):

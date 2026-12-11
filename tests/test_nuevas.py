@@ -366,6 +366,8 @@ def doc_commands():
 
 def test_guardia(ws):
     print("\n-- guardia.py")
+    with open(os.path.join(ws, ".tarea_activa"), "w", encoding="utf-8") as fh:
+        fh.write("Tarea 1\n")   # arranque.py has run for Tarea 1
     os.makedirs(os.path.join(ws, "tareas", "Tarea 1", "correccion"), exist_ok=True)
     task = os.path.join(ws, "tareas", "Tarea 1")
     blocked = [
@@ -423,9 +425,10 @@ def test_guardia(ws):
               hook(ws, {"tool_name": "Grep", "tool_input": inp}, cwd)[0] == want)
     rc, err = hook(ws, {"tool_name": "Bash", "tool_input": {"command": "find tareas"}})
     check("a block says why on stderr", rc == 2 and "find" in err and "guardia.py" in err)
-    for raw in ("not json", "", "null", "{}", '{"tool_name": "Bash", "tool_input": "x"}', "[1, 2]",
-                '{"tool_name": "Read", "tool_input": {"file_path": "tareas/x/final/a.pdf"}}'):
+    for raw in ("not json", "", "null", "{}", '{"tool_name": "Bash", "tool_input": "x"}', "[1, 2]"):
         check("malformed or other input %r: not blocked" % raw[:40], hook(ws, raw)[0] == 0)
+    check("Read inside tareas/ with no active task: blocked",
+          hook(ws, '{"tool_name": "Read", "tool_input": {"file_path": "tareas/x/a.pdf"}}')[0] == 2)
 
 
 def main():

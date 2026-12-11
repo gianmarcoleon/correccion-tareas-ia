@@ -737,7 +737,11 @@ Hay dos formas de probarlo:
 - Además, antes de cada orden y de cada búsqueda, Claude Code pasa por un programa de guardia
   (`tools/guardia.py`). Bloquea los listados y las búsquedas que recorren carpetas enteras (`find`,
   `tree`, `ls -R`, `grep -r` y parecidos), los comodines (`*`) dentro de `tareas/` y las búsquedas de la
-  propia IA dentro de `tareas/`. Necesita que `python3` o `python` funcione en el ordenador; si no
+  propia IA dentro de `tareas/`. También mantiene la sesión en una sola tarea: al arrancar una tarea,
+  `arranque.py` la apunta como activa (en el archivo `.tarea_activa`), y el guardia no deja leer, cambiar
+  ni ejecutar nada en la carpeta de otra tarea (salvo leer su `politicas.md`, que no tiene datos de
+  estudiantes). Para pasar a otra tarea, la sesión ejecuta `arranque.py` dentro de ella. No corrija dos
+  tareas a la vez en dos sesiones del mismo espacio de trabajo. Necesita que `python3` o `python` funcione en el ordenador; si no
   encuentra ninguno, no puede ejecutarse y esa protección no actúa (quedan las demás).
 - Estos bloqueos no impiden que la sesión escriba y ejecute un programa propio, y en Windows nada lo
   bloquea a nivel del sistema. Las reglas son instrucciones que la IA sigue, no una caja cerrada.

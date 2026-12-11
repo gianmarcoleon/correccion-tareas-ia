@@ -92,7 +92,7 @@ def test_nueva_tarea():
         code, out = run("nueva_tarea.py", bad)
         check("invalid name refused: %r" % bad, code == 1 and "Not a valid task name" in out)
     check("nothing created outside tareas/", sorted(os.listdir(WS)) ==
-          ["GRADING_GUIDE.md", "curso.json", "plantillas", "tareas", "tools"])
+          [".tarea_activa", "GRADING_GUIDE.md", "curso.json", "plantillas", "tareas", "tools"])
     code, out = run("nueva_tarea.py", "PS_2-b")
     check("letters, digits, '-' and '_' accepted", code == 0)
     code, out = run("nueva_tarea.py", "--lista")

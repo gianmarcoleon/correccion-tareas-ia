@@ -718,7 +718,11 @@ You can try it in two ways:
   workspace.
 - Before every command and every search, Claude Code also runs a guard program (`tools/guardia.py`). It
   blocks listings and searches that walk whole folders (`find`, `tree`, `ls -R`, `grep -r` and the like),
-  wildcards (`*`) inside `tareas/`, and the AI's own searches inside `tareas/`. It needs `python3` or
+  wildcards (`*`) inside `tareas/`, and the AI's own searches inside `tareas/`. It also keeps the session
+  on one task: when a task starts, `arranque.py` records it as active (in the file `.tarea_activa`), and
+  the guard then refuses to read, change or run anything in another task's folder (except reading its
+  `politicas.md`, which holds no student data). To move to another task, the session runs `arranque.py`
+  inside it. Do not grade two tasks at once in two sessions of the same workspace. It needs `python3` or
   `python` to work on the computer; if it finds neither, it cannot run and that protection is off (the
   others remain).
 - These blocks cannot stop the session from writing and running a program of its own, and on Windows

@@ -15,7 +15,10 @@ proposals have no recommended option.
 `.claude/settings.json` blocks your file tools from `entregas/`, `estudiantes/` and `final/` in
 every task folder, and blocks any shell command that names `entregas`, `estudiantes` or `final/`.
 Its hook, `tools/guardia.py`, also blocks recursive listings and searches (`find`, `du`, `tree`,
-`ls -R`, `grep -r`…), globs into `tareas/`, and the Glob and Grep tools inside it. When it blocks
+`ls -R`, `grep -r`…), globs into `tareas/`, and the Glob and Grep tools inside it. It also keeps the
+session on one task: `arranque.py` records the active task in `.tarea_activa`, and the hook then
+refuses Read, Edit, Write and shell commands in any other task's folder (another task's
+`politicas.md` may be read). To work on another task, run `arranque.py` inside it. When it blocks
 a command, do not look for another way to run it: use exact paths, or the tool the guide names.
 Both work only when this folder, the workspace, is the session's working directory. If the session
 started anywhere else (inside `tareas/<name>/`, or in a folder above the workspace), stop and ask

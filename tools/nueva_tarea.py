@@ -253,6 +253,7 @@ def create(name, exist_ok, desde=None):
         if not os.path.isdir(path):
             os.makedirs(path)
             made.append(d + "/" if d else "tareas/%s/" % name)
+    espacio.set_active(P)   # the privacy hook keeps the session inside this task from now on
     note = None
     if not os.path.exists(pol):
         if source:

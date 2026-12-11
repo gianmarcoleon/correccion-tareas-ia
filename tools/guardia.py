@@ -21,6 +21,19 @@ folder; this hook also blocks the commands that reach the files inside without n
          - a folder at or above the workspace (the search is recursive): give a folder such as
            tools/ or a file.
 
+One task at a time. arranque.py and nueva_tarea.py write the active task's name into
+<workspace>/.tarea_activa. Then:
+  Read, Edit, Write, MultiEdit, NotebookEdit
+         - a file in another task's folder is refused (reading another task's politicas.md is
+           allowed: it holds no student data); with no active task, every file inside tareas/
+           except a politicas.md is refused until arranque.py runs;
+  Bash   - a command that names another task's folder (tareas/<other>), or that runs inside it,
+           is refused, unless the only tools it runs are arranque.py or nueva_tarea.py (which set
+           or list the tasks).
+Two sessions grading two tasks of one workspace at the same time are not supported: the second
+arranque.py moves the active task, and the first session is then refused until it runs its own
+arranque.py again.
+
 It allows every command the skill, GRADING_GUIDE.md and ARRANQUE.md use, such as
 cd "tareas/<name>" && python -I ../../tools/<tool>.py . ... (tests/test_nuevas.py checks them).
 A malformed input (not JSON, no tool name) is not blocked: the hook fails closed only on its own
@@ -35,6 +48,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 
 WORKSPACE = os.environ.get("CLAUDE_PROJECT_DIR") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GLOB = set("*?[")
@@ -299,6 +313,86 @@ def check_command(cmd, cwd):
             here = os.path.join(here, os.path.expanduser(target)) if target != "-" else None
 
 
+# ------------------------------------------------------------------ one task at a time
+TASK_IN = re.compile(r"(?:^|[/\\])tareas[/\\]+([^/\\]+)", re.IGNORECASE)
+SETUP_TOOLS = re.compile(r"^(arranque|nueva_tarea)\.py$")
+
+
+def key(name):
+    return unicodedata.normalize("NFC", name.strip()).casefold()
+
+
+def active_task():
+    """The active task's name (casefolded), or None."""
+    try:
+        with open(os.path.join(WORKSPACE, ".tarea_activa"), encoding="utf-8") as f:
+            name = f.readline().strip()
+        return key(name) if name else None
+    except OSError:
+        return None
+
+
+def task_of(path, cwd):
+    """The task (casefolded) a path is in, or None if it is not inside <workspace>/tareas/<name>/."""
+    full = norm(os.path.join(cwd or WORKSPACE, os.path.expanduser(path)))
+    tareas = norm(os.path.join(WORKSPACE, "tareas"))
+    if not full.startswith(tareas + os.sep):
+        return None
+    return key(full[len(tareas) + 1:].split(os.sep)[0])
+
+
+def other_task(name, active):
+    return name is not None and name != active
+
+
+def check_file(tool, inp, cwd):
+    path = str(inp.get("file_path") or inp.get("notebook_path") or "")
+    if not path:
+        return
+    task = task_of(path, cwd)
+    if task is None:
+        return
+    active = active_task()
+    if task == active:
+        return
+    if tool == "Read" and os.path.basename(path) == "politicas.md":
+        return
+    if active is None:
+        raise Block("no active task yet: run arranque.py for the task first (cd \"tareas/<name>\" && python -I "
+                    "../../tools/arranque.py .)")
+    raise Block("that file is in another task's folder; this session works on the active task only (run "
+                "arranque.py inside the other task to switch)")
+
+
+def check_task_command(cmd, cwd):
+    active = active_task()
+    named, tools = set(), set()
+    t = task_of(".", cwd) if cwd else None
+    if t:
+        named.add(t)
+    for seg in lex(cmd):
+        name, rest = command_of(seg)
+        for w in seg:
+            m = TASK_IN.search(w.text)
+            if m:
+                named.add(key(m.group(1)))
+            base = os.path.basename(w.text)
+            if base.endswith(".py"):
+                tools.add(base)
+        if name in ("cd", "pushd"):
+            target = next((w.text for w in rest if not w.text.startswith("-")), "")
+            t = task_of(target, cwd) if target else None
+            if t:
+                named.add(t)
+    others = {n for n in named if other_task(n, active)}
+    if not others:
+        return
+    if tools and all(SETUP_TOOLS.match(x) for x in tools):
+        return      # arranque.py sets the active task; nueva_tarea.py creates and lists tasks
+    raise Block("the command reaches another task's folder; this session works on the active task only (run "
+                "arranque.py inside the other task to switch)")
+
+
 # ------------------------------------------------------------------ Glob and Grep
 def check_glob(inp, cwd):
     pattern = str(inp.get("pattern") or "")
@@ -344,6 +438,9 @@ def main():
     try:
         if tool == "Bash":
             check_command(str(inp.get("command") or ""), cwd)
+            check_task_command(str(inp.get("command") or ""), cwd)
+        elif tool in ("Read", "Edit", "Write", "MultiEdit", "NotebookEdit"):
+            check_file(tool, inp, cwd)
         elif tool == "Glob":
             check_glob(inp, cwd)
         elif tool == "Grep":
