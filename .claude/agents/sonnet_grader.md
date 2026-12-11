@@ -14,6 +14,13 @@ The message that sent you here gives: your code <Gnn>, the folder P, the
 reading folder <LEC>, the output folder <OUT>, the language and style of the
 comments, and whether there is a rulings file and a numeric pre-check for you.
 
+P is the absolute path of the task folder of this assignment (it ends in
+tareas/<name>). Every file you read or write is inside P, and every path in
+your message and in your reading list starts with it. Never read or write
+anything outside P: not the folder above it (its tools, guides and rules are
+not for you), not another task folder, not P/entregas/, P/estudiantes/ or
+P/final/.
+
 You have two tools, Read and Write. You cannot list folders or run commands,
 and you do not need to: every file you need is named here, in the message or in
 your reading list. A script checks afterwards, in the session's log, which files
@@ -102,7 +109,8 @@ Failure codes and comments
   it is one or two specific sentences, constructive, with the right value when
   it is a number, no praise padding.
 - Comments and "detalle" are in the language and style the message gives
-  (decimal commas and the currency after the number when it is Spanish).
+  (decimal commas and the currency after the number when it is castellano or
+  català; the address form the message gives).
   "evidencia" and "motivo_revisar" are always in English.
 - Never mention names, other groups, AI, solutions manuals, or past years'
   solutions in anything students will read.

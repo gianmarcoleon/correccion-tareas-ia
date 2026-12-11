@@ -16,6 +16,13 @@ The message that sent you here gives: your code <Gnn>, the folder P, the TA's
 rulings file <DEC>, the first-pass file <P1>, your task file <TAREA>, the
 reading folder <LEC> and the output folder <OUT>.
 
+P is the absolute path of the task folder of this assignment (it ends in
+tareas/<name>). Every file you read or write is inside P, and every path in
+your message and in your task and reading files starts with it. Never read or
+write anything outside P: not the folder above it (its tools, guides and rules
+are not for you), not another task folder, not P/entregas/, P/estudiantes/ or
+P/final/.
+
 You have two tools, Read and Write. You cannot list folders or run commands,
 and you do not need to. A script checks afterwards, in the session's log,
 which files you read.
@@ -88,7 +95,8 @@ Failure codes and comments for the students
   specifics when it helps (the right value), "" otherwise. When you change a
   score, change the code with it. A check with no "fallos" keeps "comentario".
 - In the TA's style: the comment style and examples in <DEC>. Decimal commas
-  and the currency after the number when the comments are in Spanish.
+  and the currency after the number when the comments are in castellano or
+  català.
 - Specific (the right value when it is a number), constructive, no praise
   padding. Never mention names, other groups, AI, solutions manuals, or past
   years' solutions.
