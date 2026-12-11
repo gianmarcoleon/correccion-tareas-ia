@@ -156,9 +156,7 @@ def main():
            unsure and "not confirmed by the students' names, check against Moodle's groups: " + listing(unsure))
 
     # 3 coverage
-    roster = os.path.join(ps, "estudiantes", "roster.csv")
-    if not os.path.exists(roster):
-        roster = os.path.join(ps, "..", "..", "estudiantes", "roster.csv")
+    roster = os.path.join(ps, "estudiantes", "roster.csv")   # only this folder's own class list
     have = {group[c] for c in graded if group[c]}
     sems = set(seminars) or {(r.get("grupo") or "").split()[0] for r in table.values() if (r.get("grupo") or "").strip()}
     on_roster = {label(col(r, "Grupos")) for r in rows(roster) or []} - {""}

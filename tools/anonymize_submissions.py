@@ -44,8 +44,8 @@ group, and the copies keep their content (names included).
                 Apellido(s), Número de ID, Grupos; or, from Moodle in English, First
                 name, Last name or Surname, ID number, Groups: accepted as aliases,
                 not tested on a real course). Default:
-                <PS folder>/estudiantes/roster.csv, or else the course's
-                estudiantes/roster.csv, two folders above <PS folder>.
+                <PS folder>/estudiantes/roster.csv. Nothing outside the folder is
+                read unless you name the file here.
                 With a Grupos column, each copy's seminar group ('S101 G5')
                 is found and written to anonimizadas/grupos.csv.
 
@@ -1095,11 +1095,7 @@ def main():
     ps_dir = os.path.abspath(args[0])
     ent = os.path.join(ps_dir, 'entregas')
     own = os.path.join(ps_dir, 'estudiantes', 'roster.csv')
-    roster = args[1] if len(args) > 1 else (
-        own if os.path.exists(own) else os.path.join(ps_dir, '..', '..', 'estudiantes', 'roster.csv'))
-    if roster != own and len(args) <= 1:
-        print('no estudiantes/roster.csv in this folder: using the course roster two folders above, '
-              'if there is one (put the class list in estudiantes/roster.csv to use your own).')
+    roster = args[1] if len(args) > 1 else own
     out_dir = os.path.join(ps_dir, 'anonimizadas')
     tmp_dir = os.path.join(ent, '_tmp')
     key_path = os.path.join(ent, 'clave_grupos.csv')
