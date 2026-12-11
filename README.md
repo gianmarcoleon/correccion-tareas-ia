@@ -9,6 +9,8 @@ grades the rest of the class. Each copy gets its own grader in a fresh context. 
 check the numbers, flag possible copying and traces of AI, and prepare the grades and commented PDFs
 for Moodle.
 
+Created by Juan Carlos Cisneros Pinto and Gianmarco León Ciliotta.
+
 It was built and used for a first-year course with several instructors and teaching assistants,
 around 50 group submissions per instructor and problem set. **It has been tested only with
 [Claude Code](https://claude.com/claude-code).** The rule files for Codex (`AGENTS.md`) and Gemini CLI
@@ -215,6 +217,8 @@ The procedure was written in Spanish and the file names stayed in Spanish:
 MIT: see [LICENSE](LICENSE). The example in `ejemplo/` is invented; it may be reused under the same terms.
 
 ## Resumen en castellano
+
+Creada por Juan Carlos Cisneros Pinto y Gianmarco León Ciliotta.
 
 Plantilla de carpeta para corregir tareas universitarias con un agente de IA, con una persona que revisa
 cada nota antes de que llegue a los estudiantes. Se copia una carpeta por tarea, se añaden el enunciado,
