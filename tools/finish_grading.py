@@ -3,9 +3,9 @@ Check the graders' files for one problem set, then write the annotated PDFs,
 notas.csv and a summary of points and flags. Any problem set: what is graded
 and how it adds up comes from the rubric file.
 
-    python ../../tools/finish_grading.py <task folder> <rubric.json> [--out <folder>]
+    cd "tareas/<name>" && python -I ../../tools/finish_grading.py . rubrica.json [--out <folder>]
                              [--check-rubric] [--parcial]
-    (the two folders/files come first, then the options)
+    (the two folders/files come first, then the options; an unknown option is refused)
 
   <task folder>    the problem set's folder, normally "." (run from inside it). Copies are
                  read from <task folder>/anonimizadas/ (and the code -> seminar group
@@ -49,19 +49,32 @@ Writes into the output folder:
   resumen.md              spread of points per check, every flag, and every
                           suspicion of 1 or more, for the report
 
+Numbers students read (the notes, the page-1 summary) have a decimal point when comentarios.idioma
+is "en" (7.5 / 10) and a decimal comma in "es" and "ca" (7,5 / 10); resumen.md follows the same rule.
+
+It stops, writing nothing, and exits with 1 when anything is wrong: a MISSING or invalid grader's file,
+a bad row in mitad.csv, copias.csv or aviso_ia.csv, two codes with the same group (their PDFs and
+grades would overwrite each other: the codes are named), or no graded copy at all. With the rubric's
+"seminarios", copies with no group are listed as NOT GRADED (they are never left out silently).
+--check-rubric exits with 1 when the rubric has errors.
+
 Never reads entregas/ or estudiantes/.
 """
 import collections
 import copy
 import csv
 import json
+import os
 import re
 import sys
 import site
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
 sys.path.append(site.getusersitepackages())   # with python -I too: PyMuPDF often lives there
+import espacio
 import fitz
+import tablas
 
 CHECK_FIELDS = {"id", "puntos", "pagina", "evidencia", "revisar", "motivo_revisar"}
 # medio: "texto" or "imagen"; paginas: every page the answer uses; comentario, fallo, detalle: see "Comments"
@@ -115,8 +128,9 @@ def plain(word):
                    if unicodedata.category(ch) != "Mn")
 
 
-def fmt(x):
-    return f"{x:g}".replace(".", ",")
+def fmt(x, lang="es"):
+    """A number as students read it: a decimal point in English, a decimal comma in es and ca."""
+    return f"{x:g}" if lang == "en" else f"{x:g}".replace(".", ",")
 
 
 def group_key(g):
@@ -135,6 +149,7 @@ class Rubric:
         self.register = plain(self.register_raw) or None
         self.lang = com.get("idioma", "es")      # language of the comments students read: "es", "ca" or "en"
         self.text = TEXTS.get(self.lang, TEXTS["es"])
+        self.num = lambda x: fmt(x, self.lang)
         self.forbidden = [re.escape(w) for w in com.get("prohibido", [])] + \
             ALWAYS_FORBIDDEN.get(self.lang, ALWAYS_FORBIDDEN["es"])
         self.blocks = r["bloques"]
@@ -193,6 +208,9 @@ class Rubric:
         if self.lang in ("es", "ca"):
             out += ["decimal point: '%s'" % m.group(0) for m in re.finditer(r"\d\.\d(?!\d{2})", text)]
             out += ["€ before the number: '%s'" % m.group(0) for m in re.finditer(r"€\s?\d", text)]
+        elif self.lang == "en":
+            # 3,5 in an English comment (1,000 is a thousands mark and stays)
+            out += ["decimal comma: '%s'" % m.group(0) for m in re.finditer(r"(?<![\d,])\d+,\d(?!\d)", text)]
         return out
 
     def comment(self, c, spec):
@@ -333,16 +351,16 @@ class Rubric:
         for b in self.blocks:
             top = sum(c["max"] for c in b["checks"])
             w = b.get("peso", 1)
-            line = "%s: %s / %s" % (b["nombre"], fmt(raw[b["id"]]), fmt(top))
+            line = "%s: %s / %s" % (b["nombre"], self.num(raw[b["id"]]), self.num(top))
             if w != 1:
-                line += T["counts"] % (fmt(w * raw[b["id"]]), fmt(w * top))
+                line += T["counts"] % (self.num(w * raw[b["id"]]), self.num(w * top))
             lines.append(line)
         if half is not None:
-            lines += ["", T["earned"] % (fmt(final), fmt(self.max_grade)),
-                      T["half"] % (fmt(final / 2), fmt(self.max_grade)),
+            lines += ["", T["earned"] % (self.num(final), self.num(self.max_grade)),
+                      T["half"] % (self.num(final / 2), self.num(self.max_grade)),
                       "", half]
         else:
-            lines += ["", T["grade"] % (fmt(final), fmt(self.max_grade))]
+            lines += ["", T["grade"] % (self.num(final), self.num(self.max_grade))]
         for x in extra:
             lines += ["", x]
         lines += ["", d["comentario_general"]]
@@ -403,13 +421,17 @@ def annotate(src, dst, rubric, d, group, half=None, extra=()):
             while any(abs(y - p) < 22 for p in placed):  # keep the icons apart
                 y += 22
             placed.append(y)
-            add(page, min(y, r.y1 - 20), "%s: %s / %s\n%s" % (c["id"], fmt(c["puntos"]), fmt(spec["max"]), rubric.comment(c, spec)))
+            add(page, min(y, r.y1 - 20), "%s: %s / %s\n%s" % (c["id"], rubric.num(c["puntos"]), rubric.num(spec["max"]), rubric.comment(c, spec)))
     add(doc[0], doc[0].rect.y0 + 25, rubric.summary_note(d, group, half, extra), icon="Note")
     try:
         doc.save(dst, garbage=0, deflate=True)
-    except Exception:
-        print("%s is open in another program, not replaced" % dst.name)
+        saved = True
+    except Exception as e:
+        print("%s %s, not replaced" % (dst.name, "is open in another program" if isinstance(e, PermissionError)
+                                       or "permission" in str(e).lower() else "could not be written (%s)" % type(e).__name__))
+        saved = False
     doc.close()
+    return saved
 
 
 def write_summary(path, rubric, data, groups, susp, pairs):
@@ -419,11 +441,11 @@ def write_summary(path, rubric, data, groups, susp, pairs):
         for c in data[code]["checks"]:
             spread[c["id"]][c["puntos"]] += 1
             if c["revisar"]:
-                flags[c["id"]].append("- **%s** (%s): %s" % (groups.get(code) or code, fmt(c["puntos"]),
+                flags[c["id"]].append("- **%s** (%s): %s" % (groups.get(code) or code, rubric.num(c["puntos"]),
                                                             " ".join(str(c["motivo_revisar"]).split())))
     values = sorted({v for c in rubric.checks for v in c["valores"]})
     out = ["## Spread of points per check (%d copies)" % len(data), "",
-           "| Check | " + " | ".join(fmt(v) for v in values) + " | flagged |",
+           "| Check | " + " | ".join(rubric.num(v) for v in values) + " | flagged |",
            "|---" * (len(values) + 2) + "|"]
     for c in rubric.checks:
         s = spread[c["id"]]
@@ -434,7 +456,7 @@ def write_summary(path, rubric, data, groups, susp, pairs):
         for c in data[code]["checks"]:
             counts[c["id"]][c.get("fallo") or "-"] += 1
             if c.get("fallo") == "OTRO":
-                otro.append("- **%s** %s (%s): %s" % (groups.get(code) or code, c["id"], fmt(c["puntos"]),
+                otro.append("- **%s** %s (%s): %s" % (groups.get(code) or code, c["id"], rubric.num(c["puntos"]),
                                                     " ".join(str(c.get("comentario", "")).split())))
     out += ["", "## Failure codes per check", "",
             "How often each code was used (- = the check has no codes). OTRO means the bank lacked the case.", ""]
@@ -470,45 +492,77 @@ def write_summary(path, rubric, data, groups, susp, pairs):
     return sum(len(v) for v in flags.values())
 
 
+def load_rubric(path):
+    """The rubric, or a stop with a message that names what is wrong (not a traceback)."""
+    try:
+        return Rubric(path)
+    except FileNotFoundError:
+        sys.exit("%s not found" % path)
+    except ValueError as e:
+        sys.exit("%s is not valid JSON (line %s): fix it, then run this again" % (path, getattr(e, "lineno", "?")))
+    except KeyError as e:
+        sys.exit("%s: a block or a check has no %s" % (path, e))
+    except re.error as e:
+        sys.exit("%s: an encabezado is not a valid regular expression (%s)" % (path, e))
+
+
 def main():
     if len(sys.argv) < 3 or sys.argv[1] in ("-h", "--help"):
         print(__doc__)
         return
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    ps, rubric = Path(args[0]), Rubric(args[1])
-    if "--check-rubric" in sys.argv:
+    espacio.check_options(sys.argv[1:], flags=("--check-rubric", "--parcial"), values=("--out",))
+    argv = sys.argv[1:]
+    if "--out" in argv:
+        k = argv.index("--out")
+        out_arg, argv = argv[k + 1], argv[:k] + argv[k + 2:]
+    else:
+        out_arg = None
+    args = [a for a in argv if not a.startswith("--")]
+    if len(args) != 2:
+        print("give the task folder and the rubric, then the options: finish_grading.py . rubrica.json [--out <folder>]")
+        sys.exit(2)
+    ps, rubric = Path(args[0]), load_rubric(args[1])
+    if "--check-rubric" in argv:
         errs, warns = rubric.problems()
         for e in errs:
             print("error: " + e)
         for w in warns:
             print("warn:  " + w)
         print("rubric: %s (%d checks, %s points, language %s)" % ("ERRORS" if errs else "OK", len(rubric.checks),
-                                                                fmt(rubric.max_grade), rubric.lang))
+                                                                rubric.num(rubric.max_grade), rubric.lang))
+        if errs:
+            sys.exit(1)
         return
-    out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else ps / "correccion"
+    out = Path(out_arg) if out_arg else ps / "correccion"
     src = ps / "anonimizadas"
-    groups = {}
-    if (src / "grupos.csv").exists():
-        with open(src / "grupos.csv", encoding="utf-8", newline="") as fh:
-            groups = {r["codigo"]: r["grupo"] for r in csv.DictReader(fh)}
-    codes = sorted(p.stem for p in src.glob("G*.pdf"))
+    groups = tablas.read_groups(str(ps))
+    codes = sorted((p.stem for p in src.glob("G*.pdf")), key=tablas.code_order)
     if rubric.seminars:
+        lost = tablas.without_group(groups, codes, rubric.seminars)
+        if lost:
+            print("NOT GRADED: %d copies have no group, so the rubric's seminarios leave them out: %s. Give each "
+                  "its group in anonimizadas/grupos.csv (fuente \"a mano: <who and why>\")" % (len(lost), " ".join(lost)))
         codes = [c for c in codes if groups.get(c, "").startswith(rubric.seminars)]
-    if "--parcial" in sys.argv:
+    if "--parcial" in argv:
         codes = [c for c in codes if (out / ("%s.json" % c)).exists()]
+    dup = tablas.shared_groups(groups, codes)
+    if dup:
+        print("STOPPED, nothing written: %s. Their commented PDFs and grades would overwrite each other. Decide "
+              "in anonimizadas/grupos.csv which group each copy is (or merge the two submissions), then run "
+              "this again." % tablas.shared_message(dup))
+        sys.exit(1)
 
     halves = {}
     if (out / "mitad.csv").exists():
-        with open(out / "mitad.csv", encoding="utf-8-sig", newline="") as fh:
-            halves = {r["grupo"].strip(): (r.get("mensaje") or "").strip()
-                      for r in csv.DictReader(fh) if (r.get("grupo") or "").strip()}
+        halves = {r["grupo"].strip(): (r.get("mensaje") or "").strip()
+                  for r in tablas.read_rows(str(out / "mitad.csv"), ("grupo",), "mitad.csv") if (r.get("grupo") or "").strip()}
         unknown = sorted(set(halves) - set(groups.values()))
         if unknown:
             print("mitad.csv: not a group of this problem set: %s" % ", ".join(unknown))
-            return
+            sys.exit(1)
         if any(not m for m in halves.values()):
             print("mitad.csv: every row needs a mensaje (the note the students will read)")
-            return
+            sys.exit(1)
 
     # copying and AI, as confirmed by the TA (revision_ta.py aplicar-copias): applied here, the graders'
     # files stay as they are, so a reversal only means taking the group out of the file
@@ -516,8 +570,7 @@ def main():
         f = out / name
         if not f.exists():
             return []
-        with open(f, encoding="utf-8-sig", newline="") as fh:
-            return [r for r in csv.DictReader(fh) if (r.get("grupo") or "").strip()]
+        return [r for r in tablas.read_rows(str(f), ("grupo",), name) if (r.get("grupo") or "").strip()]
     copies, notices = {}, {}
     for r in read_rows("copias.csv"):
         copies.setdefault(r["grupo"].strip(), []).append(((r.get("bloque") or "").strip(), (r.get("mensaje") or "").strip()))
@@ -530,7 +583,7 @@ def main():
     bad += ["%s: no mensaje" % g for g, m in notices.items() if not m]
     if bad:
         print("copias.csv / aviso_ia.csv: %s" % "; ".join(bad))
-        return
+        sys.exit(1)
 
     sim_path = ps / "correccion" / "similitud.json"
     sim = json.loads(sim_path.read_text(encoding="utf-8")) if sim_path.exists() else {}
@@ -548,7 +601,10 @@ def main():
             bad = True
             continue
         with fitz.open(src / ("%s.pdf" % code)) as doc:
-            errs, warns = rubric.check(code, d, len(doc))
+            try:
+                errs, warns = rubric.check(code, d, len(doc))
+            except (KeyError, TypeError, AttributeError) as e:
+                errs, warns = ["the file does not have the shape of a grader's file (%s)" % type(e).__name__], []
         print("%s: %s%s" % (code, "OK" if not errs else "ERRORS", " (%d warnings)" % len(warns) if warns else ""))
         for e in errs:
             print("   error: " + e)
@@ -557,7 +613,11 @@ def main():
         bad |= bool(errs)
         data[code] = d
     if bad:
-        return
+        print("ERRORS: nothing written. Fix the files above (or run their graders again), then run this again.")
+        sys.exit(1)
+    if not data:
+        print("no graded copies%s: nothing written" % (" yet (--parcial)" if "--parcial" in argv else ""))
+        sys.exit(1)
 
     def susp(code, key):
         v = (sim.get("copias") or {}).get(code, {}).get(key)
@@ -568,8 +628,8 @@ def main():
     for p in pairs:
         partners[p["a"]].append(p["b"])
         partners[p["b"]].append(p["a"])
-    rows = []
-    for code in sorted(data, key=lambda c: group_key(groups.get(c))):
+    rows, unsaved = [], []
+    for code in sorted(data, key=lambda c: (group_key(groups.get(c)), tablas.code_order(c))):
         d, g = data[code], groups.get(code, "")
         name = (g.replace(" ", "_") if g else code) + "_comentado.pdf"
         half = halves.get(g)
@@ -592,7 +652,8 @@ def main():
                 extra.append(rubric.text["zero"] % (next((b["nombre"] for b in rubric.blocks if b["id"] == blk), blk), msg))
         if g in notices:
             extra.append(notices[g])
-        annotate(src / ("%s.pdf" % code), out / name, rubric, d, g, half, extra)
+        if not annotate(src / ("%s.pdf" % code), out / name, rubric, d, g, half, extra):
+            unsaved.append(code)
         raw, final, flags = rubric.totals(d)
         if half is not None:
             final = final / 2
@@ -607,8 +668,12 @@ def main():
         w.writeheader()
         w.writerows(rows)
     n = write_summary(out / "resumen.md", rubric, data, groups, susp, pairs)
-    print("wrote %d annotated PDFs, notas.csv and resumen.md (%d flags)" % (len(rows), n))
+    print("wrote %d annotated PDFs, notas.csv and resumen.md (%d flags)" % (len(rows) - len(unsaved), n))
+    if unsaved:
+        print("NOT WRITTEN: the annotated PDF of %s (see above): close it or free some space, then run this again, "
+              "or the PDFs and notas.csv will not agree" % " ".join(unsaved))
+        sys.exit(1)
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

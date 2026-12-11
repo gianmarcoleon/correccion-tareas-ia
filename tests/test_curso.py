@@ -150,7 +150,9 @@ def test_moodle_english(tmp):
     check("written back with its own BOM and English headers",
           raw.startswith(b"\xef\xbb\xbf") and raw[3:].split(b"\r\n")[0] == before.split(b"\r\n")[0])
     rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
-    check("grades filled, late group halved", [r["Grade"] for r in rows] == ["8,5", "8,5", "3,5"])
+    check("grades filled, late group halved, decimal point (English worksheet)",
+          [r["Grade"] for r in rows] == ["8.5", "8.5", "3.5"])
+    check("the separator and why are printed", "decimal separator of the grades: '.'" in out)
     other = [{k: v for k, v in r.items() if k != "Grade"} for r in rows]
     orig = [{k: v for k, v in r.items() if k != "Grade"}
             for r in csv.DictReader(io.StringIO(WORKSHEET_EN))]

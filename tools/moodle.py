@@ -2,8 +2,8 @@ r"""
 Moodle integration: prepare the grades and the commented PDFs for upload to a Moodle
 assignment, matching students by their seminar group, without anyone reading their names.
 
-    python -I ../../tools/moodle.py <task folder> --grupos grupos_moodle.txt [--write]
-    python -I ../../tools/moodle.py <task folder> --individual [--write]
+    cd "tareas/<name>" && python -I ../../tools/moodle.py . --grupos [grupos_moodle.txt] [--write]
+    cd "tareas/<name>" && python -I ../../tools/moodle.py . --individual [--write]
     options: --prueba "S101 G1"   the group for the test ZIP (default: the first graded one)
              --escalar            the assignment's maximum grade is not the rubric's (say 100 against
                                   10): write the grades on the assignment's scale. Without it a
@@ -13,13 +13,23 @@ assignment, matching students by their seminar group, without anyone reading the
                                   missing PDF stops the write
              --moodle-zip <file>  a "Descargar todas las entregas (Download all submissions)" ZIP,
                                   to cross-check the group ids
+    An unknown option is refused. The exit status is 1 whenever it reports a problem, a dry run
+    included, so a script that runs it stops there.
+
+Decimal separator. The grades go into the worksheet with the separator the worksheet itself
+uses: curso.json "moodle_decimal" ("," or ".") if set; otherwise the one in its existing grades
+and maximum grades (10,00 or 10.00); otherwise the language of its column titles (Spanish or
+Catalan ",", English "."). It prints which one and why. Moodle reads the grades by the site's
+language, so before uploading the whole worksheet, upload the test group first and check that
+Moodle shows its grade right (8,5 and not 85).
 
 Tested with Moodle in Spanish, on group assignments. The English column titles are accepted as
 aliases (see tools/curso.py) but have not been tested on a real course; --individual has not been
 tried on a real course either.
 
 What it reads
-  correccion/notas.csv        columns grupo, nota_final and one column per rubric block (its id)
+  correccion/notas.csv        columns grupo, nota_final and one column per rubric block (its id).
+                              A group on two rows (two codes) stops it: their grades would mix.
   correccion/tardias.csv      the late groups, graded at half marks: one column, grupo (with none, only
                               the header). Required.
   correccion/mitad.csv        optional: groups that keep half of their grade (e.g. for copying),
@@ -45,12 +55,15 @@ What it reads
       Optional: Calificación máxima (Maximum Grade). Its value must be one and the same in every
       row and equal the rubric's total (normally 10). If it differs, nothing is written unless
       --escalar is given, which multiplies every grade by maximum / rubric total.
+  estudiantes/grupos_moodle.txt, written by the anonymizer from the folder names of Moodle's
+      download (step 1), is read first; then the file given to --grupos, or else grupos_moodle.txt
+      in the task folder. Both are merged: an id that disagrees stops the write.
   grupos_moodle.txt (--grupos)
       any text with one group per line: the label "S101 G1" and Moodle's group id, a number of
       5 or more digits, written as value="…", data-value="…" or data-groupid="…" (the <option>
       lines of a group selector in the course, copied from the page
       source), as ?group=… or groupid=… in a link, or at the start of the line followed by a
-      comma, semicolon or tab ("102758,S101 G1"). Nothing is written if a graded group has no id,
+      comma, semicolon or tab ("102758,S101 G1"), or after the label ("S101 G1,102758"). Nothing is written if a graded group has no id,
       two ids, or an id shared with another group.
   --moodle-zip: Moodle's own download; the group id is the number in each top folder's name,
       "S101 G1_102758_assignsubmission_file". Its local headers are read directly, so a download
@@ -94,6 +107,8 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
 import curso
+import espacio
+import tablas
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -112,9 +127,9 @@ def order(g):
     return s, int(n[1:])
 
 
-def split_records(text):
+def split_records(text, delim=","):
     """CSV text -> records of raw field strings, each with its line ending, so the worksheet
-    can be written back byte for byte except the cells we fill."""
+    can be written back byte for byte except the cells we fill. delim: "," or, from Excel, ";"."""
     records, fields, cur, q, i = [], [], [], False, 0
     while i < len(text):
         ch = text[i]
@@ -126,7 +141,7 @@ def split_records(text):
             cur.append(ch)
         elif ch == '"':
             q = True; cur.append(ch)
-        elif ch == ",":
+        elif ch == delim:
             fields.append("".join(cur)); cur = []
         elif ch in "\r\n":
             nl = "\r\n" if text[i:i + 2] == "\r\n" else ch
@@ -148,19 +163,44 @@ def value(raw):
     return raw
 
 
-def comma(x):
-    """9.6875 -> "9,6875": unrounded, decimal comma."""
-    return ("%.5f" % x).rstrip("0").rstrip(".").replace(".", ",")
+def comma(x, sep=","):
+    """9.6875 -> "9,6875": unrounded, with a decimal comma (or sep)."""
+    return ("%.5f" % x).rstrip("0").rstrip(".").replace(".", sep)
 
 
-def group_ids(path):
-    """{"S101 G1": {"102758"}} from any text with one group per line."""
-    ids = {}
+def decimal_of(cfg, header, records):
+    """(separator, why) for the grades written into the worksheet: curso.json's moodle_decimal; the
+    worksheet's own grades and maximum grades; else the language of its column titles."""
+    if cfg.get("moodle_decimal"):
+        return cfg["moodle_decimal"], "curso.json moodle_decimal"
+    commas = dots = 0
+    for name in ("Calificación", "Calificación máxima"):
+        title = curso.column(header, name)
+        if not title:
+            continue
+        k = header.index(title)
+        for fields, _ in records[1:]:
+            v = value(fields[k]).strip() if len(fields) > k else ""
+            commas += bool(re.fullmatch(r"-?\d+(?:\.\d{3})*,\d+", v))
+            dots += bool(re.fullmatch(r"-?\d+(?:,\d{3})*\.\d+", v))
+    if commas != dots:
+        sep = "," if commas > dots else "."
+        return sep, "the worksheet's own numbers (%d with a comma, %d with a point)" % (commas, dots)
+    title = curso.column(header, "Calificación") or ""
+    if title == "Calificación" or title.lower().startswith("qualificaci"):
+        return ",", "its column titles are in Spanish or Catalan"
+    return ".", "its column titles are in English"
+
+
+def group_ids(path, ids=None):
+    """{"S101 G1": {"102758"}} from any text with one group per line, added to ids."""
+    ids = {} if ids is None else ids
     for line in open(path, encoding="utf-8-sig", errors="replace"):
         m = GROUP.search(line)
         n = (re.search(r'(?:value|data-value|data-groupid)="(\d{5,})"', line)
              or re.search(r"[?&](?:group|groupid)=(\d{5,})\b", line)
-             or re.match(r"\s*(\d{5,})\s*[,;\t]", line))
+             or re.match(r"\s*(\d{5,})\s*[,;\t]", line)
+             or (m and re.match(r"\s*[,;\t]\s*(\d{5,})\s*$", line[m.end():])))
         if m and n:
             ids.setdefault(label(m), set()).add(n.group(1))
     return ids
@@ -197,41 +237,52 @@ def worksheet_grades(ps):
         sys.exit("correccion/tardias.csv is missing. It lists the late groups graded at half marks, one "
                  "column, grupo; with no late groups, leave only that header.")
     late = set()
-    with open(path, encoding="utf-8-sig", newline="") as fh:
-        for r in csv.DictReader(fh):
-            m = GROUP.search(r.get("grupo") or "")
-            if m:
-                late.add(label(m))
-            elif (r.get("grupo") or "").strip():
-                sys.exit("correccion/tardias.csv: a row is not a group like S101 G2.")
+    for r in tablas.read_rows(path, ("grupo",), "correccion/tardias.csv"):
+        m = GROUP.search(r.get("grupo") or "")
+        if m:
+            late.add(label(m))
+        elif (r.get("grupo") or "").strip():
+            sys.exit("correccion/tardias.csv: a row is not a group like S101 G2.")
     half = set()
     hpath = os.path.join(ps, "correccion", "mitad.csv")
     if os.path.exists(hpath):
-        with open(hpath, encoding="utf-8-sig", newline="") as fh:
-            for r in csv.DictReader(fh):
-                m = GROUP.search(r.get("grupo") or "")
-                if m:
-                    half.add(label(m))
+        for r in tablas.read_rows(hpath, ("grupo",), "correccion/mitad.csv"):
+            m = GROUP.search(r.get("grupo") or "")
+            if m:
+                half.add(label(m))
+            elif (r.get("grupo") or "").strip():
+                sys.exit("correccion/mitad.csv: a row is not a group like S101 G2.")
     with open(os.path.join(ps, "rubrica.json"), encoding="utf-8") as fh:
         weights = {b["id"]: b.get("peso", 1) for b in json.load(fh)["bloques"]}
     grades, halved, bad = {}, [], []
-    with open(os.path.join(ps, "correccion", "notas.csv"), encoding="utf-8-sig", newline="") as fh:
-        for r in csv.DictReader(fh):
-            m = GROUP.search(r.get("grupo") or "")
-            if not m:
-                continue
-            g = label(m)
-            full = sum(w * float(r[b].replace(",", ".")) for b, w in weights.items())
-            have = float(r["nota_final"].replace(",", "."))
-            earned = full / 2 if g in half else full      # a copied group keeps half of its grade
-            if abs(have - full) < 0.001 or abs(have - earned) < 0.001 or (g in late and abs(have - full / 2) < 0.001):
-                grades[g] = earned / 2 if g in late else earned
-                if g in late:
-                    halved.append("%s %s -> %s" % (g, comma(earned), comma(earned / 2)))
-                if g in half:
-                    print("copied group, half of its grade: %s %s -> %s" % (g, comma(full), comma(earned)))
-            else:
-                bad.append(g)
+    notas = tablas.read_rows(os.path.join(ps, "correccion", "notas.csv"), ("grupo", "nota_final"),
+                             "correccion/notas.csv")
+    seen = {}
+    for k, r in enumerate(notas, 2):
+        m = GROUP.search(r.get("grupo") or "")
+        if m:
+            seen.setdefault(label(m), []).append((r.get("codigo") or "").strip() or "row %d" % k)
+    dup = {g: v for g, v in seen.items() if len(v) > 1}
+    if dup:
+        sys.exit("STOPPED, nothing written: %s in correccion/notas.csv. One group gets one grade: decide in "
+                 "anonimizadas/grupos.csv which group each copy is, then run finish_grading.py again."
+                 % tablas.shared_message(dup))
+    for r in notas:
+        m = GROUP.search(r.get("grupo") or "")
+        if not m:
+            continue
+        g = label(m)
+        full = sum(w * float(r[b].replace(",", ".")) for b, w in weights.items())
+        have = float(r["nota_final"].replace(",", "."))
+        earned = full / 2 if g in half else full      # a copied group keeps half of its grade
+        if abs(have - full) < 0.001 or abs(have - earned) < 0.001 or (g in late and abs(have - full / 2) < 0.001):
+            grades[g] = earned / 2 if g in late else earned
+            if g in late:
+                halved.append("%s %s -> %s" % (g, comma(earned), comma(earned / 2)))
+            if g in half:
+                print("copied group, half of its grade: %s %s -> %s" % (g, comma(full), comma(earned)))
+        else:
+            bad.append(g)
     if bad:
         sys.exit("nota_final does not fit the block points for %s: run finish_grading.py again, "
                  "and check correccion/tardias.csv" % ", ".join(sorted(bad, key=order)))
@@ -247,6 +298,16 @@ def main():
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return
+    # --grupos takes its file optionally: with none, the ids come from estudiantes/grupos_moodle.txt
+    # and grupos_moodle.txt in the task folder
+    if "--grupos" in args:
+        k = args.index("--grupos")
+        ids_file = args[k + 1] if k + 1 < len(args) and not args[k + 1].startswith("--") else None
+        args = args[:k] + args[k + 1 + (ids_file is not None):] + ["--grupos"]
+    else:
+        ids_file = None
+    espacio.check_options(args, flags=("--grupos", "--individual", "--write", "--escalar", "--sin-pdf"),
+                          values=("--prueba", "--moodle-zip"))
     opt = lambda k: args[args.index(k) + 1] if k in args else None
     ps, write, mode = os.path.abspath(args[0]), "--write" in args, None
     if "--grupos" in args:
@@ -260,13 +321,12 @@ def main():
     grades, late = worksheet_grades(ps)
     seminars = sorted({g.split()[0] for g in grades})
 
-    raw = open(os.path.join(ps, "estudiantes", "hoja_calificaciones.csv"), "rb").read()
-    bom = raw.startswith(b"\xef\xbb\xbf")
-    try:
-        enc, text = "utf-8", (raw[3:] if bom else raw).decode("utf-8")
-    except UnicodeDecodeError:
-        enc, text = "cp1252", raw.decode("cp1252")
-    records = split_records(text)
+    hoja = os.path.join(ps, "estudiantes", "hoja_calificaciones.csv")
+    if not os.path.exists(hoja):
+        sys.exit("estudiantes/hoja_calificaciones.csv is missing: download the grading worksheet from the "
+                 "assignment first (ARRANQUE.md)")
+    text, enc, bom, delim = tablas.read_text(hoja)
+    records = split_records(text, delim)
     header = [value(f) for f in records[0][0]]
     missing = curso.missing(header, COLS)
     if missing:
@@ -274,6 +334,9 @@ def main():
                  "assignment; the tools were tested with Moodle in Spanish (Español), and accept the "
                  "English titles in brackets." % curso.described(missing))
     ix = {c: header.index(curso.column(header, c)) for c in COLS}
+    sep, why = decimal_of(curso.load(ps), header, records)
+    print("decimal separator of the grades: %r (%s). Upload the test group first and check its grade "
+          "in Moodle%s" % (sep, why, "; the worksheet uses ';' between fields" if delim == ";" else ""))
 
     # The assignment's maximum grade must be the rubric's (normally 10). A worksheet out of 100
     # would otherwise get 8,5 where 85 was meant.
@@ -331,7 +394,7 @@ def main():
                 locked += 1
             else:
                 fields = list(fields)
-                fields[ix["Calificación"]] = '"%s"' % comma(grades[g])
+                fields[ix["Calificación"]] = '"%s"' % comma(grades[g], sep)
                 filled.add(g)
                 st = value(fields[ix["Estado"]])
                 estado[st] = estado.get(st, 0) + 1
@@ -363,7 +426,16 @@ def main():
         print("MAXIMUM GRADE: " + scale_problem)
         ok = False
     if mode == "grupos":
-        ids = group_ids(os.path.join(ps, opt("--grupos")))
+        if ids_file and not os.path.exists(os.path.join(ps, ids_file)):
+            sys.exit("--grupos: %s not found" % ids_file)
+        ids, sources = {}, []
+        for shown, f in (("estudiantes/grupos_moodle.txt", os.path.join(ps, "estudiantes", "grupos_moodle.txt")),
+                         (ids_file or "grupos_moodle.txt", os.path.join(ps, ids_file or "grupos_moodle.txt"))):
+            if os.path.exists(f):
+                before = sum(len(v) for v in ids.values())
+                group_ids(f, ids)
+                sources.append("%s (%d id(s) not already read)" % (shown, sum(len(v) for v in ids.values()) - before))
+        print("group ids read from: %s" % ("; ".join(sources) or "nowhere: no ids file"))
         no_id = [g for g in groups if g not in ids]
         two = [g for g in groups if len(ids.get(g, ())) > 1]
         flat = {g: next(iter(s)) for g, s in ids.items() if len(s) == 1}
@@ -416,12 +488,15 @@ def main():
 
     if not write:
         print("\ndry run: nothing written (add --write)")
+        if not ok:
+            print("NOT READY: fix the problems above before --write")
+            sys.exit(1)
         return
     if not ok:
         sys.exit("not writing: fix the problems above first")
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "calificaciones.csv"), "wb") as fh:
-        fh.write((b"\xef\xbb\xbf" if bom else b"") + "".join(",".join(f) + nl for f, nl in new).encode(enc))
+        fh.write((b"\xef\xbb\xbf" if bom else b"") + "".join(delim.join(f) + nl for f, nl in new).encode(enc))
     old = glob.glob(os.path.join(out, "retroalimentacion_*.zip"))
     for f in old:
         os.remove(f)
@@ -447,7 +522,7 @@ def main():
               % (name, len(entries), sum(len(units[g]) for g in gs), good, "ok" if crc else "FAILED",
                  mb, "" if mb * 1e6 < hard else "  OVER THE LIMIT"))
     back = split_records((lambda b: (b[3:] if bom else b).decode(enc))(
-        open(os.path.join(out, "calificaciones.csv"), "rb").read()))
+        open(os.path.join(out, "calificaciones.csv"), "rb").read()), delim)
     changed = sum(a != b for (a, _), (b, _) in zip(records, back))
     others = sum([x for k, x in enumerate(a) if k != ix["Calificación"]] !=
                  [x for k, x in enumerate(b) if k != ix["Calificación"]] for (a, _), (b, _) in zip(records, back))
@@ -457,11 +532,4 @@ def main():
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except SystemExit:
-        raise
-    except Exception as e:
-        # Never let an error message carry a name, a field value or a path.
-        print("failed: %s" % type(e).__name__)
-        sys.exit(1)
+    espacio.guard(main)      # never an error message that could carry a name, a field value or a path

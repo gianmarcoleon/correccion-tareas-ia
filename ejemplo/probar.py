@@ -70,6 +70,9 @@ def title(text):
     print("\n" + "=" * 100 + "\n== %d. %s\n" % (step_no, text) + "=" * 100, flush=True)
 
 
+FG_ERRORS = r"ERRORS|MISSING|invalid JSON|NOT GRADED|STOPPED"   # finish_grading.py must report none
+
+
 def run(P, text, args, isolated=True, ok_codes=(0,), must_not=None):
     """Run one tool from inside the folder P; stop on failure. Inside a task folder (tareas/<name>/)
     a tool named tools/x.py runs as ../../tools/x.py, as the guide says."""
@@ -260,7 +263,7 @@ def main():
     run(P, "Step 2: run again, nothing new: coverage now complete", ["tools/anonymize_submissions.py", "."])
     # ---- step 3
     run(P, "Step 3: check the rubric", ["tools/finish_grading.py", ".", "rubrica.json", "--check-rubric"],
-        isolated=False)
+        isolated=False, must_not=FG_ERRORS)
     # ---- step 4
     run(P, "Step 4: pick the pilot", ["tools/piloto.py", "."])
     run(P, "Step 4: numeric pre-check", ["tools/prechequeo.py", "."])
@@ -282,11 +285,14 @@ def main():
     log1 = simulated_log(P, "pasada1", os.path.join("correccion", "pasada1"), "lectura",
                          "Your code is {code}. P = {P}. <LEC> = {LEC}. <OUT> = {OUT}. Rulings: {P}/correccion/decisiones.md. "
                          "Pre-check: {P}/correccion/prechequeo/{code}.json. Comments: Spanish, ustedes. (SIMULATED)")
+    note("the TA approves the pilot (here every copy is in it); the session records the approval")
+    run(P, "Step 4: record the pilot's approval", ["tools/piloto.py", "aprobar", "."])
     run(P, "Step 5: which copies need a grader (after)", ["tools/estado.py", ".", "--lote", "10"])
     run(P, "Step 5: omissions check, first pass (simulated log)",
         ["tools/comprobar_omisiones.py", ".", "correccion/pasada1", "lectura", "--marcar", log1])
     run(P, "Step 5: check the grades and write the annotated copies (first pass)",
-        ["tools/finish_grading.py", ".", "rubrica.json", "--out", "correccion/pasada1"], isolated=False)
+        ["tools/finish_grading.py", ".", "rubrica.json", "--out", "correccion/pasada1"], isolated=False,
+        must_not=FG_ERRORS)
     run(P, "Step 4/5: the flags grouped into cases (first pass, look only)",
         ["tools/revision_ta.py", "casos", ".", "--dir", "correccion/pasada1"])
     run(P, "Step 4: what a new value for a failure code would change (dry run)",
@@ -306,7 +312,8 @@ def main():
             ["tools/comprobar_omisiones.py", ".", "correccion", "lectura2", "--marcar", log2])
         run(P, "Step 6: second pass, check the fixed scores", ["tools/segunda_pasada.py", "comprobar", "."])
     run(P, "Step 6: check the grades and write the annotated copies",
-        ["tools/finish_grading.py", ".", "rubrica.json", "--out", "correccion"], isolated=False)
+        ["tools/finish_grading.py", ".", "rubrica.json", "--out", "correccion"], isolated=False,
+        must_not=FG_ERRORS)
     # ---- step 7: copying and AI
     note("the session's proposal on copying and AI (correccion/propuestas_copia.csv)")
     shutil.copy2(os.path.join(SIM, "propuestas_copia.csv"), os.path.join(P, "correccion", "propuestas_copia.csv"))
@@ -352,7 +359,8 @@ def main():
                 run(P, "Step 7: apply %s's table" % ta, ["tools/revision_ta.py", "aplicar", ".", table, "--ta", ta])
     run(P, "Step 7: what is still open", ["tools/revision_ta.py", "estado", "."])
     run(P, "Step 7: final grades and annotated copies",
-        ["tools/finish_grading.py", ".", "rubrica.json", "--out", "correccion"], isolated=False)
+        ["tools/finish_grading.py", ".", "rubrica.json", "--out", "correccion"], isolated=False,
+        must_not=FG_ERRORS)
     run(P, "Step 7: the notes onto the originals", ["tools/notas_a_originales.py", "."])
     # ---- step 8
     run(P, "Step 8: Moodle upload, dry run (moodle.py)",

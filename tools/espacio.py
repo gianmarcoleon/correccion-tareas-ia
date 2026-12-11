@@ -9,11 +9,22 @@ tareas/<name>/, and every tool runs from inside the task folder:
 
 The tools find this folder through their own path (__file__), never through the task folder,
 so a task folder holds only the task's own files.
+
+Two helpers every tool shares:
+  guard(main)     runs a tool's main function. An unexpected error prints only its type and a
+                  generic line, never a path, a file name or a traceback, which could carry a
+                  student's name (the private folders entregas/, estudiantes/ and final/ have them).
+                  With the environment variable CORRECCION_DEBUG=1 the full traceback is shown, on
+                  this computer only: never paste it into a chat.
+  check_options   stops a tool, before it does anything, on an option it does not know or one that
+                  lacks its value, so that a typo (--dryrun for --dry-run) is an error and not a
+                  real run without the option.
 """
 import glob
 import json
 import os
 import re
+import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 WORKSPACE = os.path.dirname(TOOLS)
@@ -42,6 +53,52 @@ def workspace_problem():
 def cmd(tool, *args):
     """How a tool is run from inside a task folder, for the tools' messages."""
     return " ".join(["python -I ../../tools/%s" % tool] + list(args))
+
+
+def guard(main):
+    """Run main(); an unexpected error prints only its type (CORRECCION_DEBUG=1: the traceback)."""
+    try:
+        main()
+    except SystemExit:
+        raise
+    except KeyboardInterrupt:
+        print("stopped by the user")
+        sys.exit(130)
+    except Exception as e:
+        if os.environ.get("CORRECCION_DEBUG") == "1":
+            raise
+        # Never a message, a path or a traceback: they can carry a student's file name or text.
+        print("failed: %s. Nothing else is shown, because the details could hold a student's name. To see "
+              "them on this computer only, run the same command again with CORRECCION_DEBUG=1 set "
+              "(and never paste them into a chat)." % type(e).__name__)
+        sys.exit(1)
+
+
+def check_options(argv, flags=(), values=(), lists=()):
+    """Stop (exit 2) if argv has an option not in flags (no value), values (one value) or lists (the
+    values up to the next option), or a value option with no value. Words that do not start with
+    "-" (folders, files, codes) and negative numbers are left alone."""
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a.startswith("-") and len(a) > 1 and not re.fullmatch(r"-\d+(?:[.,]\d+)?", a):
+            if a in values:
+                if i + 1 >= len(argv) or (argv[i + 1].startswith("--") and len(argv[i + 1]) > 2):
+                    print("option %s needs a value (see --help). Nothing done." % a)
+                    sys.exit(2)
+                i += 2
+                continue
+            if a in lists:
+                i += 1
+                while i < len(argv) and not argv[i].startswith("--"):
+                    i += 1
+                continue
+            if a not in flags and a not in ("-h", "--help"):
+                known = sorted(set(flags) | set(values) | set(lists))
+                print("unknown option: %s. Nothing done. This tool knows: %s (see --help)"
+                      % (a, ", ".join(known) or "no options"))
+                sys.exit(2)
+        i += 1
 
 
 # ---------------------------------------------------------------- Claude Code's session logs

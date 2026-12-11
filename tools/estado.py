@@ -20,8 +20,9 @@ Every copy is in one state:
   obsoleta     valid, but older than the last change of the rubric, criteria or rulings
 It writes <correccion>/estado.json, so a new session can see where the last one stopped.
 Nothing here reads entregas/ or estudiantes/; it only opens anonimizadas/ and the JSON files.
+With the rubric's "seminarios", copies with no group are listed as "no group" (left out, never
+silently). An unknown option is refused.
 """
-import csv
 import json
 import os
 import site
@@ -31,8 +32,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.append(site.getusersitepackages())
+import espacio
 import fitz  # PyMuPDF
-from finish_grading import Rubric
+import tablas
+from finish_grading import load_rubric
 
 
 def rename(path, suffix):
@@ -47,7 +50,10 @@ def rename(path, suffix):
 def main():
     args = sys.argv[1:]
     if not args or args[0] in ("-h", "--help"):
-        sys.exit(__doc__)
+        print(__doc__)
+        sys.exit(0 if args else 2)
+    espacio.check_options(args, flags=("--mover-invalidos", "--incluir-obsoletas"), values=("--dir", "--lote"),
+                          lists=("--solo", "--reabrir"))
     P = Path(args.pop(0))
     folder, lote, only, reopen = P / "correccion" / "pasada1", 0, [], []
     flags = set()
@@ -56,31 +62,35 @@ def main():
         if a == "--dir":
             folder = Path(args.pop(0))
         elif a == "--lote":
-            lote = int(args.pop(0))
+            try:
+                lote = int(args.pop(0))
+            except ValueError:
+                sys.exit("--lote needs a whole number (how many codes the next wave may hold)")
         elif a in ("--solo", "--reabrir"):
             target = only if a == "--solo" else reopen
             while args and not args[0].startswith("--"):
-                target.append(args.pop(0))
+                target.append(args.pop(0).upper())
         else:
             flags.add(a)
-    rubric = Rubric(P / "rubrica.json")
+    rubric = load_rubric(P / "rubrica.json")
     src = P / "anonimizadas"
-    groups = {}
-    if (src / "grupos.csv").exists():
-        with open(src / "grupos.csv", encoding="utf-8", newline="") as fh:
-            groups = {r["codigo"]: r["grupo"] for r in csv.DictReader(fh)}
-    codes = sorted(p.stem for p in src.glob("G*.pdf"))
+    groups = tablas.read_groups(str(P))
+    codes = sorted((p.stem for p in src.glob("G*.pdf")), key=tablas.code_order)
+    lost = []
     if rubric.seminars:
+        lost = tablas.without_group(groups, codes, rubric.seminars)
         codes = [c for c in codes if groups.get(c, "").startswith(rubric.seminars)]
     if only:
+        lost = [c for c in lost if c in only]
         codes = [c for c in codes if c in only]
     for c in reopen:
         if (folder / f"{c}.json").exists():
             rename(folder / f"{c}.json", ".previo")
             print(f"{c}: set aside as {c}.json.previo")
-    ref = max([(P / n).stat().st_mtime for n in ("rubrica.json", "criterios.md") if (P / n).exists()] +
-              [p.stat().st_mtime for p in (P / "correccion").glob("decisiones*.md")] if (P / "correccion").exists()
-              else [(P / "rubrica.json").stat().st_mtime])
+    stamps = [(P / n).stat().st_mtime for n in ("rubrica.json", "criterios.md") if (P / n).exists()]
+    if (P / "correccion").exists():
+        stamps += [p.stat().st_mtime for p in (P / "correccion").glob("decisiones*.md")]
+    ref = max(stamps)
     state = {"valida": [], "invalida": [], "pendiente": [], "obsoleta": []}
     why = {}
     for code in codes:
@@ -106,7 +116,7 @@ def main():
             if (folder / f"{c}.json").exists():
                 rename(folder / f"{c}.json", ".invalido")
         print("set aside %d invalid files as .json.invalido: %s" % (len(state["invalida"]), " ".join(state["invalida"])))
-        state["pendiente"] = sorted(state["pendiente"] + state["invalida"])
+        state["pendiente"] = sorted(state["pendiente"] + state["invalida"], key=tablas.code_order)
         state["invalida"] = []
     print("%d copies in %s: %d valid, %d invalid, %d pending, %d outdated" % (
         len(codes), folder, len(state["valida"]), len(state["invalida"]), len(state["pendiente"]), len(state["obsoleta"])))
@@ -117,8 +127,11 @@ def main():
     if state["obsoleta"]:
         print("  outdated (graded before the last change of rubric, criteria or rulings): " + " ".join(state["obsoleta"]))
     nxt = state["pendiente"] + state["invalida"] + (state["obsoleta"] if "--incluir-obsoletas" in flags else [])
-    nxt = sorted(nxt)[:lote] if lote else []
-    out = {"fecha": time.strftime("%Y-%m-%d %H:%M"), "carpeta": str(folder), **state}
+    if lost:
+        print("  no group: %s (the rubric's seminarios leave them out: give each its group in "
+              "anonimizadas/grupos.csv)" % " ".join(lost))
+    nxt = sorted(nxt, key=tablas.code_order)[:lote] if lote else []
+    out = {"fecha": time.strftime("%Y-%m-%d %H:%M"), "carpeta": str(folder), "sin_grupo": lost, **state}
     if (P / "correccion").exists():
         (P / "correccion" / "estado.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
     if lote:
@@ -126,4 +139,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

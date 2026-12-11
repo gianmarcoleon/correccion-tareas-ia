@@ -1,7 +1,7 @@
 """
 Quick check before anything is uploaded to Moodle: one line per check, OK, CHECK or FAIL.
 
-    python -I ../../tools/comprobar_final.py <task folder>
+    cd "tareas/<name>" && python -I ../../tools/comprobar_final.py .
 
   OK     nothing to do
   CHECK  a person confirms (the list says what), then uploads
@@ -12,7 +12,9 @@ The checks, in the order the work is done:
   2 groups          every graded copy has a group, no group twice; groups not confirmed by
                     the students' names (fuente in grupos.csv) are listed for a look
   3 coverage        every roster group of the graded seminars has a copy or is in
-                    anonimizadas/sin_entrega.csv
+                    anonimizadas/sin_entrega.csv; a group whose files could not be brought in
+                    (anonimizadas/no_importados.csv: images that could not be read, online text,
+                    other types) is a CHECK even when it is in sin_entrega.csv: it did send something
   4 grading         every copy graded, no open flag, notas.csv rebuilt after the last change
   5 commented PDFs  correccion/ and final/ rebuilt after the grades changed
   6 originals       each original is the same work as its copy in anonimizadas/ (pages and text),
@@ -23,6 +25,14 @@ The checks, in the order the work is done:
   8 Moodle          final/moodle/ (tools/moodle.py): the worksheet's grades equal notas.csv (halved
                     for the groups in tardias.csv), the files are newer than the grades, the ZIPs
                     are sound and under moodle_zip_limit_mb (curso.json, default 500)
+  9 copying and AI  every proposal the TA confirmed (correccion/copias_confirmadas.csv, written by
+                    revision_ta.py aplicar-copias) was applied as politicas.md says: that exercise
+                    (its block 0 in notas.csv), the whole submission (grade 0), half the grade
+                    (mitad.csv, mitad 1 in notas.csv) or a note only (aviso_ia.csv). A row in
+                    copias.csv or aviso_ia.csv that no confirmation explains is a CHECK
+
+Tables may come back from Excel saved with ";" or as cp1252. With CORRECCION_DEBUG=1 an unexpected
+error shows its full traceback (on this computer only).
 
 Moodle's column titles are read in Spanish or English (tools/curso.py); tested only in Spanish.
 
@@ -40,6 +50,8 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
 import curso
+import espacio
+import tablas
 
 sys.stdout.reconfigure(encoding="utf-8")
 try:
@@ -51,7 +63,7 @@ except Exception:
     fitz = None
 
 GROUP = re.compile(r"\b[sS]\s*(\d{3})\s*[-_.,]?\s*[gG]\s*(\d{1,2})\b")
-EXTS = (".pdf", ".docx")
+EXTS = (".pdf", ".docx", ".odt", ".doc")
 results = []                                        # (status, title, details)
 
 
@@ -80,14 +92,15 @@ def report(status, title, *details):
 
 
 def rows(path):
-    if not os.path.exists(path):
-        return None
-    raw = open(path, "rb").read()
+    """The rows of a CSV (UTF-8 or cp1252, "," or ";"), or None if there is no such file."""
+    return tablas.read_rows(path) if os.path.exists(path) else None
+
+
+def number(v):
     try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw.decode("cp1252")
-    return list(csv.DictReader(text.splitlines()))
+        return float(str(v).strip().replace(",", "."))
+    except ValueError:
+        return None
 
 
 def col(r, name):
@@ -108,6 +121,7 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print(__doc__)
         return
+    espacio.check_options(sys.argv[1:])
     ps = os.path.abspath(sys.argv[1])
     ent, anon, corr, final = (os.path.join(ps, d) for d in ("entregas", "anonimizadas", "correccion", "final"))
     moodle_dir = os.path.join(final, "moodle")
@@ -116,7 +130,7 @@ def main():
     seminars = ()
     if os.path.exists(os.path.join(ps, "rubrica.json")):
         seminars = tuple(json.load(open(os.path.join(ps, "rubrica.json"), encoding="utf-8")).get("seminarios") or ())
-    codes = sorted(os.path.basename(p)[:-4] for p in glob.glob(os.path.join(anon, "G*.pdf")))
+    codes = sorted((os.path.basename(p)[:-4] for p in glob.glob(os.path.join(anon, "G*.pdf"))), key=tablas.code_order)
     table = {r["codigo"].strip(): r for r in rows(os.path.join(anon, "grupos.csv")) or []}
     group = {c: (table.get(c, {}).get("grupo") or "").strip() for c in codes}
     graded = [c for c in codes if not seminars or group[c].startswith(seminars)]
@@ -164,14 +178,21 @@ def main():
     excused = {label(r.get("grupo")) for r in rows(os.path.join(anon, "sin_entrega.csv")) or []} - {""}
     missing = sorted(on_roster - have - excused, key=order)
     both = sorted(have & excused, key=order)
+    lost = {label(r.get("grupo")): r for r in rows(os.path.join(anon, "no_importados.csv")) or []}
+    dropped = sorted((set(lost) - {""} - have) & (on_roster | excused), key=order)
     if not on_roster:
-        report("CHECK", "3 coverage: no roster with a Grupos (Groups) column found, so not checked")
+        report("CHECK", "3 coverage: no roster with a Grupos (Groups) column found, so not checked",
+               dropped and "NOT IMPORTED, files the tools could not use: " + listing(
+                   "%s (%s)" % (g, lost[g].get("tipos") or "?") for g in dropped))
     else:
-        report("FAIL" if missing or both else "OK",
+        report("FAIL" if missing or both else "CHECK" if dropped else "OK",
                "3 coverage: %d roster groups; %d graded; %d with no submission (sin_entrega.csv)"
                % (len(on_roster), len(on_roster & have), len(on_roster & excused)),
                missing and "no copy and not in sin_entrega.csv: " + listing(missing),
-               both and "in sin_entrega.csv but with a copy: " + listing(both))
+               both and "in sin_entrega.csv but with a copy: " + listing(both),
+               dropped and "NOT IMPORTED: they sent files the tools could not use (anonimizadas/no_importados.csv); "
+                           "confirm someone looked at them before they count as sending nothing: " + listing(
+                               "%s (%s)" % (g, lost[g].get("tipos") or "?") for g in dropped))
 
     # 4 grading
     notas = {r["codigo"]: r for r in rows(os.path.join(corr, "notas.csv")) or []}
@@ -340,6 +361,9 @@ def main():
                % (rowsn, len(zips), "; " + problems_scale + ": confirm the assignment's maximum" if problems_scale else ""),
                *problems)
 
+    # 9 copying and AI: each confirmation applied as the policy says
+    check_copies(ps, corr, notas)
+
     for status, title, details in results:
         print("%-5s  %s" % (status, title))
         for d in details:
@@ -353,12 +377,70 @@ def main():
         sys.exit(1)                      # so a script can stop on it; CHECK lines still exit 0
 
 
-if __name__ == "__main__":
+def check_copies(ps, corr, notas):
+    record = rows(os.path.join(corr, "copias_confirmadas.csv"))
+    cop = rows(os.path.join(corr, "copias.csv")) or []
+    avi = rows(os.path.join(corr, "aviso_ia.csv")) or []
+    half = rows(os.path.join(corr, "mitad.csv")) or []
+    prop = rows(os.path.join(corr, "propuestas_copia.csv"))
+    if record is None and not (cop or avi or prop):
+        report("OK", "9 copying and AI: nothing proposed or confirmed")
+        return
+    if record is None:
+        report("CHECK", "9 copying and AI: no record of the TA's confirmations (correccion/copias_confirmadas.csv)",
+               prop and "proposals in propuestas_copia.csv: run revision_ta.py copias, and aplicar-copias once the "
+                        "TA has answered",
+               (cop or avi) and "copias.csv / aviso_ia.csv have rows, but no confirmation explains them: "
+                                "confirm them with the TA (revision_ta.py copias)")
+        return
     try:
-        main()
-    except SystemExit:
-        raise
-    except Exception as e:
-        # Never let an error message carry a name, a field value or a path.
-        print("failed: %s" % type(e).__name__)
-        sys.exit(1)
+        blocks = [b["id"] for b in json.load(open(os.path.join(ps, "rubrica.json"), encoding="utf-8"))["bloques"]]
+    except Exception:
+        blocks = []
+    by_group = {(r.get("grupo") or "").strip(): r for r in notas.values()}
+    in_cop = {((r.get("grupo") or "").strip(), (r.get("bloque") or "").strip()) for r in cop}
+    in_avi = {(r.get("grupo") or "").strip() for r in avi}
+    in_half = {label(r.get("grupo")) for r in half} - {""}
+    wrong, explained = [], set()
+    for r in record:
+        g, cost, b = (r.get("grupo") or "").strip(), (r.get("coste") or "").strip(), (r.get("bloque") or "").strip()
+        n = by_group.get(g, {})
+        what = "%s %s (%s)" % (g, r.get("tipo") or "?", cost or "?")
+        if not n:
+            wrong.append(what + ": not in notas.csv")
+            continue
+        if cost == "ejercicio":
+            explained.add((g, b))
+            if (g, b) not in in_cop:
+                wrong.append(what + ": block %s not in copias.csv" % b)
+            elif number(n.get(b)) != 0:
+                wrong.append(what + ": block %s is %s in notas.csv, not 0 (run finish_grading.py)" % (b, n.get(b)))
+        elif cost == "entrega":
+            explained.update((g, x) for x in blocks)
+            if any((g, x) not in in_cop for x in blocks):
+                wrong.append(what + ": not every block is in copias.csv")
+            elif number(n.get("nota_final")) != 0:
+                wrong.append(what + ": nota_final is %s, not 0 (run finish_grading.py)" % n.get("nota_final"))
+        elif cost == "mitad":
+            if g not in in_half:
+                wrong.append(what + ": not in mitad.csv")
+            elif str(n.get("mitad")).strip() != "1":
+                wrong.append(what + ": notas.csv does not halve it (run finish_grading.py)")
+        elif cost == "nota":
+            explained.add((g, "aviso"))
+            if g not in in_avi:
+                wrong.append(what + ": not in aviso_ia.csv")
+            elif str(n.get("aviso_ia")).strip() != "1":
+                wrong.append(what + ": notas.csv has no note for it (run finish_grading.py)")
+        else:
+            wrong.append(what + ": unknown cost")
+    loose = sorted({"%s %s" % x for x in in_cop if x not in explained} |
+                   {"%s (note)" % g for g in in_avi if (g, "aviso") not in explained})
+    report("FAIL" if wrong else "CHECK" if loose else "OK",
+           "9 copying and AI: %d confirmation(s), each applied as politicas.md says" % len(record),
+           wrong and "not applied as confirmed: " + listing(wrong),
+           loose and "in copias.csv / aviso_ia.csv with no confirmation (written by hand?): " + listing(loose))
+
+
+if __name__ == "__main__":
+    espacio.guard(main)      # never an error message that could carry a name, a field value or a path

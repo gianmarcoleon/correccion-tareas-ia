@@ -26,19 +26,24 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
 import curso
 import espacio
+import tablas
 
 sys.stdout.reconfigure(encoding="utf-8")
-EXTS = (".pdf", ".docx")
+EXTS = (".pdf", ".docx", ".odt", ".doc")
+IMAGES = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff")
 MOODLE_DIR = re.compile(r"_\d{4,}_assignsubmission_\w+_?$")
 
 
 def header(path):
-    raw = open(path, "rb").read()
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw.decode("cp1252")
-    return next(csv.reader(io.StringIO(text)), []), max(0, len(text.splitlines()) - 1)
+    """Column titles and number of rows (UTF-8 or cp1252, ',' or ';'): titles only, never a row."""
+    return tablas.header(path)
+
+
+def letters_only(roster, cols):
+    """True when the class list has group labels and none is written like S101 G1 (101A instead)."""
+    gcol = curso.column(cols, "Grupos")
+    vals = [v for v in ((r.get(gcol) or "").strip() for r in tablas.read_rows(roster)) if v] if gcol else []
+    return bool(vals) and not any(tablas.group_label(v) for v in vals)
 
 
 def blank_items(path):
@@ -96,6 +101,7 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print(__doc__)
         return
+    espacio.check_options(sys.argv[1:])
     P = os.path.abspath(sys.argv[1])
     bad = espacio.workspace_problem()
     if bad:
@@ -147,12 +153,12 @@ def main():
         "the task's own" if have("curso.json") else "the workspace's (optional: a task may have its own)")
     # 2. the submissions (counts only)
     ent = os.path.join(P, "entregas")
-    top = nested = folders = moodle = 0
+    top = nested = folders = moodle = images = 0
     if os.path.isdir(ent):
         for f in os.listdir(ent):
             p = os.path.join(ent, f)
             if os.path.isdir(p):
-                if f == "_tmp":
+                if f in ("_tmp", "_tmp_import"):
                     continue
                 folders += 1
                 moodle += bool(MOODLE_DIR.search(f))
@@ -160,6 +166,12 @@ def main():
                               and not g.startswith("~$"))
             elif f.lower().endswith(EXTS) and not f.startswith(("~$", "revisar_")):
                 top += 1
+            elif f.lower().endswith(IMAGES):
+                images += 1
+    if images:
+        say("CHECK", "entregas/ (images)", "%d image file(s) at the top: the tools use only PDF and Word files. "
+            "Move them to a folder outside this one and bring them in with --from (step 1), which makes them "
+            "into a PDF" % images)
     if top and not nested:
         say("OK", "entregas/", "%d submissions" % top)
     elif nested:
@@ -176,6 +188,10 @@ def main():
     if os.path.exists(roster):
         cols, n = header(roster)
         need = curso.missing(cols, ("Nombre", "Apellido(s)", "Grupos"))
+        if not need and letters_only(roster, cols):
+            say("CHECK", "estudiantes/roster.csv (groups)", "its groups are written with a letter (101A), not like "
+                "S101 G1: before step 1, run %s and, once the user confirms the mapping, the same with --write"
+                % espacio.cmd("hoja_grupos.py", "."))
         say("CHECK" if need else "OK", "estudiantes/roster.csv",
             "%d rows; missing columns: %s (download it again from Moodle; tested in Spanish)"
             % (n, curso.described(need)) if need else
@@ -193,12 +209,22 @@ def main():
             "%d rows; missing columns: %s" % (n, curso.described(need)) if need else "%d rows" % n)
     else:
         say("LATER", "estudiantes/hoja_calificaciones.csv", "needed at step 8")
-    if have("grupos_moodle.txt"):
-        ids = sum(1 for line in open(os.path.join(P, "grupos_moodle.txt"), encoding="utf-8", errors="replace")
+    ids_at = [n for n in (os.path.join("estudiantes", "grupos_moodle.txt"), "grupos_moodle.txt") if have(n)]
+    if ids_at:
+        ids = sum(1 for n in ids_at for line in open(os.path.join(P, n), encoding="utf-8", errors="replace")
                   if re.search(r"\d{5,}", line))
-        say("OK" if ids else "CHECK", "grupos_moodle.txt", "%d lines with a group id" % ids)
+        say("OK" if ids else "CHECK", ids_at[0].replace(os.sep, "/"),
+            "%d lines with a group id%s" % (ids, " (from the folder names of Moodle's download, step 1)"
+                                             if ids_at[0].startswith("estudiantes") else ""))
     else:
-        say("LATER", "grupos_moodle.txt", "group assignments only; needed at step 8")
+        say("LATER", "grupos_moodle.txt", "group assignments only, needed at step 8: step 1 writes "
+            "estudiantes/grupos_moodle.txt from the folder names of Moodle's download; otherwise copy the "
+            "ids from Moodle (moodle.py --help)")
+    lost = os.path.join(P, "anonimizadas", "no_importados.csv")
+    if os.path.exists(lost) and tablas.read_rows(lost, ("grupo",)):
+        say("CHECK", "anonimizadas/no_importados.csv", "%d group(s) sent only files the tools cannot use: "
+            "convert them to PDF and bring them in with --from (step 2 lists them)"
+            % len(tablas.read_rows(lost, ("grupo",))))
     corr = os.path.join(P, "correccion")
     if os.path.exists(os.path.join(corr, "tas.csv")):
         say("OK", "correccion/tas.csv", "grading with teaching assistants: one review table per TA (step 7)")
@@ -219,4 +245,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

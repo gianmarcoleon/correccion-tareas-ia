@@ -2,27 +2,33 @@
 Copy the grading notes onto the students' original submissions, at exactly the same
 page and position, without anyone reading the originals.
 
-    python -I ../../tools/notas_a_originales.py <task folder>
+    cd "tareas/<name>" && python -I ../../tools/notas_a_originales.py .
 
 Reads <task folder>/correccion/*_comentado.pdf (the coded copies, anonymized or not, with the notes) and,
 through entregas/clave_grupos.csv, the matching original in entregas/. Writes
-<task folder>/final/<group>_comentado.pdf: the original with the same notes.
+<task folder>/final/<group>_comentado.pdf: the original with the same notes. Originals sent as
+.docx, .odt or .doc are converted again on this computer, the same way the anonymizer did.
 
 entregas/ and final/ contain students' names. Like anonymize_submissions.py, this script
 prints nothing from them: only codes, groups and counts, also when something fails.
-A copy whose page count or page size differs from its original is skipped and reported.
+A copy whose page count or page size differs from its original is skipped and reported, and
+then the exit status is 1, so the upload does not go ahead with some originals missing.
+It stops before writing anything when two codes have the same group (their files would
+overwrite each other): it names the codes.
 """
-import csv
 import os
 import shutil
 import site
-import subprocess
 import sys
 import unicodedata
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
 sys.path.append(site.getusersitepackages())   # -I hides it; PyMuPDF often lives there
 sys.stdout.reconfigure(encoding="utf-8")
+import espacio
 import fitz  # PyMuPDF
+import tablas
+from anonymize_submissions import docx_to_pdf, is_office   # one conversion for both scripts
 
 # the notes' author as finish_grading.py writes it, in es, ca and en (its TEXTS[...]["author"])
 AUTHORS = ("Corrección", "Correcció", "Feedback")
@@ -32,63 +38,6 @@ fitz.TOOLS.mupdf_display_errors(False)   # MuPDF messages could quote a file's c
 
 def nfc(s):
     return unicodedata.normalize("NFC", s)
-
-
-class NoDocxConverter(RuntimeError):
-    """Neither Word (Windows), LibreOffice nor Word for Mac was found on this computer."""
-
-
-class DocxConversionFailed(RuntimeError):
-    """The converter ran but made no PDF. The message never names the file."""
-
-
-def docx_to_pdf(src, dst):
-    """Convert a .docx with the software installed on this computer; nothing leaves it.
-    Windows: Word. Mac and Linux: LibreOffice if installed, else (Mac) Microsoft Word.
-    Errors never carry the file's name, which may hold a student's name."""
-    src, dst = os.path.abspath(src), os.path.abspath(dst)
-    if os.name == "nt":
-        env = dict(os.environ, SRC_DOC=src, DST_PDF=dst)
-        ps = ("$w = New-Object -ComObject Word.Application; $w.Visible = $false; "
-              "try { $d = $w.Documents.Open($env:SRC_DOC, $false, $true); "
-              "$d.SaveAs2($env:DST_PDF, 17); $d.Close($false) } finally { $w.Quit() }")
-        try:
-            subprocess.run(["powershell", "-NoProfile", "-Command", ps], env=env, check=True,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except FileNotFoundError:
-            raise NoDocxConverter() from None
-        except subprocess.CalledProcessError:
-            raise DocxConversionFailed() from None
-        return
-    office = shutil.which("soffice") or shutil.which("libreoffice")
-    for cand in ("/Applications/LibreOffice.app/Contents/MacOS/soffice",):
-        if not office and os.path.exists(cand):
-            office = cand
-    if office:
-        import tempfile
-        tmp = tempfile.mkdtemp()
-        try:
-            subprocess.run([office, "--headless", "--convert-to", "pdf", "--outdir", tmp, src],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
-            made = os.path.join(tmp, os.path.splitext(os.path.basename(src))[0] + ".pdf")
-            if not os.path.exists(made):
-                raise DocxConversionFailed()
-            shutil.move(made, dst)
-        except subprocess.TimeoutExpired:
-            raise DocxConversionFailed() from None
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
-        return
-    if sys.platform == "darwin" and os.path.isdir("/Applications/Microsoft Word.app"):
-        jxa = ("function run(argv) { var w = Application('Microsoft Word'); w.open(Path(argv[0])); "
-               "var d = w.activeDocument; d.saveAs({fileName: argv[1], fileFormat: 'format PDF'}); "
-               "d.close({saving: 'no'}); }")
-        r = subprocess.run(["osascript", "-l", "JavaScript", "-e", jxa, src, dst],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if r.returncode or not os.path.exists(dst):
-            raise DocxConversionFailed()
-        return
-    raise NoDocxConverter()
 
 
 def same_geometry(a, b):
@@ -102,20 +51,30 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print(__doc__)
         return
+    espacio.check_options(sys.argv[1:])
     ps = os.path.abspath(sys.argv[1])
     ent, corr, anon = (os.path.join(ps, d) for d in ("entregas", "correccion", "anonimizadas"))
     out = os.path.join(ps, "final")
+    key = os.path.join(ent, "clave_grupos.csv")
+    if not os.path.exists(key):
+        sys.exit("the key (entregas/clave_grupos.csv) is missing: nothing to match the copies with")
+
+    original_of = {r["codigo"].strip(): r["archivo_original"]
+                   for r in tablas.read_rows(key, ("codigo", "archivo_original"), "entregas/clave_grupos.csv")}
+    group_of = tablas.read_groups(ps)
+    graded = [c for c in group_of if os.path.exists(os.path.join(
+        corr, (group_of[c].replace(" ", "_") if group_of[c] else c) + "_comentado.pdf"))]
+    dup = tablas.shared_groups(group_of, graded)
+    if dup:
+        sys.exit("STOPPED, nothing written: %s. Their originals would overwrite each other in final/. Decide in "
+                 "anonimizadas/grupos.csv which group each copy is, run finish_grading.py again, then this."
+                 % tablas.shared_message(dup))
+    files = {nfc(f): f for f in os.listdir(ent)}
     tmp = os.path.join(out, "_tmp")
     os.makedirs(tmp, exist_ok=True)
 
-    with open(os.path.join(ent, "clave_grupos.csv"), encoding="utf-8-sig", newline="") as fh:
-        original_of = {r["codigo"]: r["archivo_original"] for r in csv.DictReader(fh)}
-    with open(os.path.join(anon, "grupos.csv"), encoding="utf-8", newline="") as fh:
-        group_of = {r["codigo"]: r["grupo"] for r in csv.DictReader(fh)}
-    files = {nfc(f): f for f in os.listdir(ent)}
-
     done, skipped = 0, []
-    for code in sorted(group_of):
+    for code in sorted(group_of, key=tablas.code_order):
         g = group_of[code]
         name = (g.replace(" ", "_") if g else code) + "_comentado.pdf"
         commented = os.path.join(corr, name)
@@ -127,7 +86,7 @@ def main():
                 skipped.append("%s (original not found)" % code)
                 continue
             src = os.path.join(ent, f)
-            if f.lower().endswith(".docx"):
+            if is_office(f):
                 pdf = os.path.join(tmp, code + ".pdf")
                 docx_to_pdf(src, pdf)
                 src = pdf
@@ -156,7 +115,10 @@ def main():
     print()
     print("%d originals with notes in final/; skipped: %s" % (done, ", ".join(skipped) or "none"))
     print("final/ contains students' names: off limits to AI agents, like entregas/.")
+    if skipped:
+        print("NOT DONE for the copies skipped above: fix them before the upload (moodle.py stops on a missing PDF)")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

@@ -46,6 +46,10 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
+import espacio
+import tablas
+
 MIN_TEXT = 200          # a page with less typed text than this counts as an image
 MIN_PICTURES = 0.5      # ... and so does one at least half covered by pictures (a scan, a photo)
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -129,10 +133,7 @@ def rulings_for(P, forced, codes):
         sys.exit(f"There are {len(files)} rulings files ({', '.join(files)}), so "
                  "correccion/decisiones_por_copia.csv must say which one goes with each copy "
                  "(columns codigo,decisiones).")
-    with open(by_copy, encoding="utf-8-sig", newline="") as fh:
-        rows = list(csv.DictReader(fh))
-    if not rows or not {"codigo", "decisiones"} <= set(rows[0]):
-        sys.exit("correccion/decisiones_por_copia.csv needs the columns codigo and decisiones.")
+    rows = tablas.read_rows(by_copy, ("codigo", "decisiones"), "correccion/decisiones_por_copia.csv")
     table, problems = {}, []
     for r in rows:
         code, name = r["codigo"].strip(), os.path.basename(r["decisiones"].strip())
@@ -164,7 +165,7 @@ def preparar(P, forced):
     ids, tops = rubric(P)
     first = os.path.join(P, "correccion", "pasada1")
     out = os.path.join(P, "lectura2")
-    codes = sorted(f[:-5] for f in os.listdir(first) if re.fullmatch(r"G\d+\.json", f))
+    codes = sorted((f[:-5] for f in os.listdir(first) if re.fullmatch(r"G\d+\.json", f)), key=tablas.code_order)
     per_copy = rulings_for(P, forced, codes)
     cache, rows, n_route = {}, [], {"fijos": 0, "imagen": 0, "texto": 0}
     for code in codes:
@@ -216,13 +217,14 @@ def comprobar(P):
              for r in csv.DictReader(open(os.path.join(lec, "rutas.csv"), encoding="utf-8"))}
     changed = {"fijos": 0, "imagen": 0, "texto": 0}
     total = dict(changed)
-    set_by_script = 0
-    for code in sorted({c for c, _ in route}):
+    set_by_script, missing = 0, []
+    for code in sorted({c for c, _ in route}, key=tablas.code_order):
         path = os.path.join(P, "correccion", f"{code}.json")
         try:
             doc = json.load(open(path, encoding="utf-8"))
         except (OSError, ValueError):
             print(f"{code}: missing or not JSON: run its agent again")
+            missing.append(code)
             continue
         task = json.load(open(os.path.join(lec, code, "tarea.json"), encoding="utf-8"))
         got = {c["id"]: c for c in doc["checks"]}
@@ -245,6 +247,9 @@ def comprobar(P):
     print(f"scores the script set to the TA's call: {set_by_script}")
     for r in ("fijos", "imagen", "texto"):
         print(f"  route {r:6s}: {total[r]} checks, {changed[r]} changed from the first pass")
+    if missing:
+        print("NOT DONE: %d copies have no valid second-pass file: %s" % (len(missing), " ".join(missing)))
+        sys.exit(1)
 
 
 def saltar(P, force):
@@ -252,7 +257,7 @@ def saltar(P, force):
     first, corr = os.path.join(P, "correccion", "pasada1"), os.path.join(P, "correccion")
     if not os.path.isdir(first):
         sys.exit("No correccion/pasada1/: run the first pass (step 5) first.")
-    codes = sorted(f for f in os.listdir(first) if re.fullmatch(r"G\d+\.json", f))
+    codes = sorted((f for f in os.listdir(first) if re.fullmatch(r"G\d+\.json", f)), key=lambda f: tablas.code_order(f[:-5]))
     newer = [f[:-5] for f in codes if os.path.exists(os.path.join(corr, f))
              and os.path.getmtime(os.path.join(corr, f)) > os.path.getmtime(os.path.join(first, f))]
     if newer and not force:
@@ -274,8 +279,13 @@ def saltar(P, force):
 
 def main():
     args = [a for a in sys.argv[1:]]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__)
+        return
     if len(args) < 2 or args[0] not in ("preparar", "comprobar", "saltar"):
         sys.exit(__doc__)
+    espacio.check_options(args, flags=("--forzar",) if args[0] == "saltar" else (),
+                          values=("--decisiones",) if args[0] == "preparar" else ())
     forced = None
     if "--decisiones" in args:
         k = args.index("--decisiones")
@@ -290,4 +300,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

@@ -21,6 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
 import espacio
+import tablas
 
 PRICES = {"opus": (4.0, 20.0, 0.20), "sonnet": (2.0, 10.0, 0.20)}  # in, out, cache read; $/MTok
 
@@ -36,6 +37,7 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
         print(__doc__)
         return
+    espacio.check_options(sys.argv[1:])
     if len(sys.argv) > 1:
         folder = sys.argv[1]
     else:
@@ -62,7 +64,7 @@ def main():
             if not codes and e.get("type") == "user":
                 c = m.get("content")
                 t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict))
-                codes = ",".join(dict.fromkeys(re.findall(r"\bG\d\d\b", t.split("\n")[0])))
+                codes = ",".join(dict.fromkeys(tablas.CODE.findall(t.split("\n")[0])))
                 kind = "final" if ("<TAREA>" in t or "tarea.json" in t) else ("first" if codes else "other")
             if e.get("type") != "assistant" or m.get("id") in seen:
                 continue
@@ -122,4 +124,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

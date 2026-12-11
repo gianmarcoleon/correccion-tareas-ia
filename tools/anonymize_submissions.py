@@ -21,8 +21,8 @@ group, and the copies keep their content (names included).
                 copies redone, same codes) or --all.
 
   <task folder>   the problem set's folder, normally "." (run from inside it). Submissions
-                are read from <task folder>/entregas/ (PDF or .docx, converted to PDF
-                locally: Word on Windows, LibreOffice or Word on a Mac).
+                are read from <task folder>/entregas/ (PDF, or .docx, .odt or .doc, converted
+                to PDF locally: Word on Windows, LibreOffice or Word on a Mac).
   (no flag)     files that already have a code keep it and their copy is left
                 untouched; only new submissions are processed, with the next
                 free codes.
@@ -37,6 +37,24 @@ group, and the copies keep their content (names included).
                 name. A file with the name of one already there but another
                 size (a resubmission?) is held back and its code reported, for
                 a person to decide. Prints only counts and codes.
+                Other kinds of file are never dropped without a word:
+                  - images (.jpg, .png, .gif, .bmp, .tif) are made into a PDF on this
+                    computer (PyMuPDF): all the images of one group folder of Moodle's
+                    download become one PDF, a page each, in name order; a loose image
+                    (an e-mail attachment) becomes a PDF of its own. Images in a folder that
+                    also has a PDF or Word file are left out and reported;
+                  - anything else (Moodle's online text, .pages, .zip, .heic…) is reported
+                    as NOT brought in, by group label and count. A group none of whose files
+                    could be brought in is a NOT IMPORTED line, written to
+                    anonimizadas/no_importados.csv (labels and counts only): step 2 shows it
+                    under coverage, and comprobar_final.py makes it a CHECK, so such a group
+                    is never taken for one that sent nothing.
+                Moodle's group ids: in a group assignment each folder of the download is
+                named '<label>_<id>_assignsubmission_file'. The pairs label,id are added to
+                estudiantes/grupos_moodle.txt (private; never in a shell command), which
+                moodle.py reads at step 8, so the ids need not be copied from Moodle by hand
+                except for groups whose work came by e-mail. In an individual assignment the
+                folder holds a student's name: nothing is recorded or printed from it.
   --dry-run     with --from: report what would be brought in, change nothing.
   --sin-ocr     do not read the text inside images (faster; see below).
   roster.csv    Moodle's participants export, as CSV (columns Nombre,
@@ -46,7 +64,14 @@ group, and the copies keep their content (names included).
                 <task folder>/estudiantes/roster.csv. Nothing outside the folder is
                 read unless you name the file here.
                 With a Grupos column, each copy's seminar group ('S101 G5')
-                is found and written to anonimizadas/grupos.csv.
+                is found and written to anonimizadas/grupos.csv. If the column has labels
+                and none is written like S101 G1 (letters, as 101A), it stops before
+                anything is done: run hoja_grupos.py on the class list first (step 0).
+                Any table here may come back from Excel saved with ';' or as cp1252.
+
+Options are checked first: an unknown or misspelt one (--dryrun) stops the run, nothing done.
+The exit status is 1 when a copy could not be made or replaced (and on every stop), 2 on a
+wrong option.
 
 Writes (all gitignored):
   <task folder>/anonimizadas/G01.pdf ...   the copies to grade, names removed (with
@@ -126,6 +151,7 @@ report numbers them, or "x0 y0 x1 y1", fractions of the page from its top
 left corner: "0 0 1 0,2" is the top fifth of the page. Then redo the copy
 with --again --only <code>.
 """
+import argparse
 import collections
 import csv
 import hashlib
@@ -138,13 +164,16 @@ import shutil
 import site
 import subprocess
 import sys
+import tempfile
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
 sys.path.append(site.getusersitepackages())   # -I hides it; PyMuPDF often lives there
 sys.stdout.reconfigure(encoding='utf-8')
 import curso
+import espacio
 import fitz  # PyMuPDF
+import tablas
 
 fitz.TOOLS.mupdf_display_errors(False)   # MuPDF messages could quote a file's contents
 
@@ -158,7 +187,12 @@ STUDENT_ID = None   # the institution's student ID pattern, from curso.json (set
 WORD_EDGE = '.,;:()[]{}<>"\'«»'
 BLACK = (0, 0, 0)
 CONNECTORS = {'y', 'i', 'e', '&'}
-EXTS = ('.pdf', '.docx')
+OFFICE = ('.docx', '.odt', '.doc')         # converted to PDF on this computer, like Word files
+EXTS = ('.pdf',) + OFFICE
+IMAGES = ('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.tif', '.tiff')   # made into a PDF when brought in
+IGNORED = ('.ds_store', 'thumbs.db', 'desktop.ini')                    # the system's own files
+NOT_IMPORTED = 'no_importados.csv'      # anonimizadas/: groups whose files could not be brought in
+IDS_FILE = 'grupos_moodle.txt'          # estudiantes/: Moodle's group ids, from the download's folders
 
 
 def norm(s):
@@ -178,16 +212,19 @@ def nfc(s):
 GROUP_LABEL = re.compile(r'\bs\s*(\d{3})\s*[-_.,]?\s*g\s*(\d{1,2})\b')
 
 
+LETTER_LABEL = re.compile(r'\b(\d{3})\s*([A-Za-z])\b')    # a group written with a letter: 101A
+
+
 def read_roster(path):
     """Students' name tokens, their ID numbers, and each student's seminar group
-    ('S101 G5', from the Grupos column; None if the export has none)."""
-    raw = open(path, 'rb').read()
-    try:
-        txt = raw.decode('utf-8-sig')
-    except UnicodeDecodeError:           # saved again by Excel on Windows
-        txt = raw.decode('cp1252')
+    ('S101 G5', from the Grupos column; None if the export has none). Stops if the Grupos
+    column has labels and none of them is written like S101 G1 (letters, as 101A: run
+    hoja_grupos.py first)."""
+    with open(path, 'rb') as fh:
+        txt, _, _ = tablas.decode(fh.read())  # saved again by Excel on Windows: cp1252
+    delim = tablas.sniff(txt)
     students, ids, groups = [], set(), []
-    header = next(csv.reader(io.StringIO(txt)), [])
+    header = [h.strip() for h in next(csv.reader(io.StringIO(txt), delimiter=delim), [])]
     missing = curso.missing(header, ('Nombre', 'Apellido(s)'))
     if missing:
         # Column titles only, never a row: they hold no student's data.
@@ -197,7 +234,11 @@ def read_roster(path):
     col = {c: curso.column(header, c) for c in ('Nombre', 'Apellido(s)', 'Grupos', 'Número de ID')}
     if not col['Grupos']:
         print('roster.csv has no Grupos (Groups) column: seminar groups cannot be found from it.')
-    for r in csv.DictReader(io.StringIO(txt)):
+    written = unread = 0
+    letters = set()
+    reader = csv.DictReader(io.StringIO(txt), delimiter=delim)
+    reader.fieldnames = [(t or '').strip() for t in (reader.fieldnames or [])]
+    for r in reader:
         get = lambda c: (r.get(col[c]) or '') if col[c] else ''
         toks = {t for t in tokens(get('Nombre') + ' ' + get('Apellido(s)'))
                 if t not in PARTICLES and len(t) >= 2 and not t.isdigit()}
@@ -205,7 +246,23 @@ def read_roster(path):
             students.append(toks)
             g = GROUP_LABEL.search(norm(get('Grupos')))
             groups.append('S%s G%d' % (g.group(1), int(g.group(2))) if g else None)
+            if get('Grupos').strip():
+                written += 1
+                if not g:
+                    unread += 1
+                    letters.update((a + b).upper() for a, b in LETTER_LABEL.findall(get('Grupos')))
         ids.update(t for t in tokens(get('Número de ID')) if len(t) >= 4)
+    if written and unread == written:
+        # Group labels like 101A are no one's data; any other form is not shown.
+        sys.exit('roster.csv: none of the %d group labels in its Grupos (Groups) column is written like S101 G1%s, '
+                 'so no copy could get its seminar group. Convert them first, before bringing in the submissions: '
+                 'python -I ../../tools/hoja_grupos.py . shows the mapping (A = G1, B = G2... unless --mapa says '
+                 'otherwise); once the user confirms it, the same command with --write rewrites the class list '
+                 '(the worksheet too, if it is there). Then run this again. Nothing done.'
+                 % (written, ' (they look like %s)' % ', '.join(sorted(letters)[:4]) if letters else ''))
+    if unread:
+        print('roster.csv: %d of %d students have a group label not written like S101 G1: they get no group '
+              '(hoja_grupos.py converts labels like 101A)' % (unread, written))
     return students, ids, groups
 
 
@@ -217,13 +274,26 @@ def words_of_pdf(path):
 
 
 def words_of_docx(path):
+    """The words of a Word (.docx) or OpenDocument (.odt) file; [] for an old .doc, which has no
+    text this script can read before it is converted."""
     import zipfile
-    x = zipfile.ZipFile(path).read('word/document.xml').decode('utf-8', 'ignore')
-    return re.findall(r'<w:t[^>]*>([^<]*)</w:t>', x)
+    low = path.lower()
+    if low.endswith('.docx'):
+        x = zipfile.ZipFile(path).read('word/document.xml').decode('utf-8', 'ignore')
+        return re.findall(r'<w:t[^>]*>([^<]*)</w:t>', x)
+    if low.endswith('.odt'):
+        x = zipfile.ZipFile(path).read('content.xml').decode('utf-8', 'ignore')
+        return re.sub(r'<[^>]+>', ' ', x).split()
+    return []
 
 
 class NoDocxConverter(RuntimeError):
     """Neither Word (Windows), LibreOffice nor Word for Mac was found on this computer."""
+
+
+def is_office(name):
+    """A Word or OpenDocument file (.docx, .odt, .doc), converted to PDF on this computer."""
+    return name.lower().endswith(OFFICE)
 
 
 class DocxConversionFailed(RuntimeError):
@@ -231,9 +301,11 @@ class DocxConversionFailed(RuntimeError):
 
 
 def docx_to_pdf(src, dst):
-    """Convert a .docx with the software installed on this computer; nothing leaves it.
+    """Convert a .docx, .odt or .doc with the software installed on this computer; nothing leaves it.
     Windows: Word. Mac and Linux: LibreOffice if installed, else (Mac) Microsoft Word.
-    Errors never carry the file's name, which may hold a student's name."""
+    LibreOffice runs with a profile of its own, so a LibreOffice the user has open does not make
+    the conversion fail without a word. Errors never carry the file's name, which may hold a
+    student's name. notas_a_originales.py uses this same function, so both conversions match."""
     src, dst = os.path.abspath(src), os.path.abspath(dst)
     if os.name == "nt":
         env = dict(os.environ, SRC_DOC=src, DST_PDF=dst)
@@ -253,10 +325,11 @@ def docx_to_pdf(src, dst):
         if not office and os.path.exists(cand):
             office = cand
     if office:
-        import tempfile
         tmp = tempfile.mkdtemp()
+        profile = "file:///" + os.path.join(tmp, "perfil").replace("\\", "/").lstrip("/")
         try:
-            subprocess.run([office, "--headless", "--convert-to", "pdf", "--outdir", tmp, src],
+            subprocess.run([office, "-env:UserInstallation=" + profile, "--headless", "--convert-to", "pdf",
+                            "--outdir", tmp, src],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
             made = os.path.join(tmp, os.path.splitext(os.path.basename(src))[0] + ".pdf")
             if not os.path.exists(made):
@@ -439,11 +512,16 @@ def read_covers(path):
     """{code: [(page, zona)]} from tapar.csv, the areas a person asked to cover."""
     covers = {}
     if os.path.exists(path):
-        with open(path, encoding='utf-8-sig', newline='') as fh:
-            for row in csv.DictReader(fh):
-                zona = ','.join([row['zona']] + row.get(None, []))   # decimal commas, unquoted
-                covers.setdefault(row['codigo'].strip().upper(), []).append(
-                    (int(row['pagina']), zona.strip().lower()))
+        for n, row in enumerate(tablas.read_rows(path, ('codigo', 'pagina', 'zona'), 'anonimizadas/tapar.csv'), 2):
+            zona = ','.join([row['zona']] + (row.get(None) or []))   # decimal commas, unquoted
+            try:
+                page = int(str(row['pagina']).strip())
+            except ValueError:
+                sys.exit('anonimizadas/tapar.csv, row %d: pagina %r is not a page number' % (n, row['pagina']))
+            z = zona.strip().lower()
+            if not (re.fullmatch(r'imagen\s+\d+', z) or len(z.split()) == 4):
+                sys.exit('anonimizadas/tapar.csv, row %d: zona %r is neither "imagen N" nor "x0 y0 x1 y1"' % (n, zona))
+            covers.setdefault(row['codigo'].strip().upper(), []).append((page, z))
     return covers
 
 
@@ -740,17 +818,187 @@ def is_submission(f):
     return f.lower().endswith(EXTS) and not f.startswith(('~$', 'revisar_'))
 
 
-MOODLE_FOLDER = re.compile(r'^(.+?)_\d{4,}_assignsubmission_[a-z]+_?$', re.IGNORECASE)
+MOODLE_FOLDER = re.compile(r'^(.+?)_(\d{4,})_assignsubmission_([a-z]+)_?$', re.IGNORECASE)
+INCOMING = {}       # path of a PDF made from images -> the name it gets in entregas/
+PROBLEMS = []       # codes that failed or could not be replaced in this run: the exit status is 1
+LETTERS = None      # the letter mapping hoja_grupos.py applied to the class list, read once
+
+
+def letter_map(ps_dir):
+    """{'101A': 'S101 G1'} as hoja_grupos.py --write converted the class list (estudiantes/
+    letras_grupos.csv); None if the class list was never converted."""
+    path = os.path.join(ps_dir, 'estudiantes', 'letras_grupos.csv')
+    if not os.path.exists(path):
+        return None
+    return {r['letra'].strip().upper(): r['grupo'].strip()
+            for r in tablas.read_rows(path, ('letra', 'grupo'), 'estudiantes/letras_grupos.csv')}
+
+
+def folder_group(folder):
+    """(group label, Moodle id, kind) of a folder of Moodle's download, or None. The label is
+    given only when it is a seminar group (S101 G1, or 101A converted as the class list was):
+    in an individual assignment the folder carries a student's name, which is never returned."""
+    m = MOODLE_FOLDER.match(os.path.basename(folder))
+    if not m:
+        return None
+    label = tablas.group_label(m.group(1))
+    if not label and LETTERS is not None and LETTER_LABEL.fullmatch(m.group(1).strip()):
+        import hoja_grupos
+        label = hoja_grupos.convert(m.group(1), LETTERS) or ''
+    return label, m.group(2), m.group(3).lower()
 
 
 def incoming_name(path):
     """The name a file brought in with --from gets in entregas/. Inside a folder of Moodle's
     download ('S101 G1_102758_assignsubmission_file'), the folder's label goes
     before the file's own name ('S101 G1 - entrega.pdf'): many groups send a file with the
-    same name, and the label gives the seminar group."""
-    m = MOODLE_FOLDER.match(os.path.basename(os.path.dirname(path)))
+    same name, and the label gives the seminar group. A label written with a letter (101A)
+    is written as the class list was converted (S101 G1)."""
+    if path in INCOMING:
+        return INCOMING[path]
+    folder = os.path.dirname(path)
+    m = MOODLE_FOLDER.match(os.path.basename(folder))
     base = os.path.basename(path)
-    return nfc(m.group(1).strip() + ' - ' + base if m else base)
+    if not m:
+        return nfc(base)
+    fg = folder_group(folder)
+    return nfc(((fg[0] if fg and fg[0] else m.group(1).strip())) + ' - ' + base)
+
+
+def skippable(f):
+    """Files that are no one's submission: the system's own, Word's lock files, hidden files."""
+    return f.startswith(('.', '~$')) or f.lower() in IGNORED
+
+
+def images_to_pdf(paths, dst):
+    """One PDF with one image per page, each page as wide as A4 and as tall as the image needs.
+    PyMuPDF only, on this computer. Raises if an image cannot be read (a HEIC photo, a broken file)."""
+    out = fitz.open()
+    try:
+        for p in paths:
+            with fitz.open(p) as img:
+                r = img[0].rect
+            w = 595.0
+            page = out.new_page(width=w, height=max(1.0, w * r.height / max(r.width, 1.0)))
+            page.insert_image(page.rect, filename=p)
+        out.save(dst, garbage=3, deflate=True)
+    finally:
+        out.close()
+
+
+def survey(src_dir, tmp):
+    """What --from finds in src_dir: [(path, name in entregas/)] of the files to bring in, the images
+    of each folder made into one PDF in tmp (a folder of Moodle's download that holds only images
+    gives one PDF; a loose image gives one PDF of its own), and what cannot be brought in. Returns
+    (found, report): report has 'converted' [(label, n images)], 'left' {label: Counter of kinds},
+    'empty' (labels with nothing brought in at all), 'ids' {label: {ids}}. Labels only, no names."""
+    found, converted, left, kept_labels, ids = [], [], {}, set(), {}
+    k = 0
+    for root, dirs, fs in sorted(os.walk(src_dir)):
+        dirs.sort()
+        fs = sorted(f for f in fs if not skippable(f))
+        fg = folder_group(root)
+        label = (fg[0] or '(a folder not named by a seminar group)') if fg else None
+        if fg and fg[0] and re.fullmatch(r'\d{5,}', fg[1]):
+            ids.setdefault(fg[0], set()).add(fg[1])
+        online = bool(fg and fg[2] == 'onlinetext')
+        subs = [f for f in fs if is_submission(f) and not online]
+        imgs = [f for f in fs if f.lower().endswith(IMAGES) and not online]
+        rest = [f for f in fs if f not in subs and f not in imgs]
+        where = lambda f: label or tablas.group_label(f) or '(outside a group folder)'
+        found += [(os.path.join(root, f), incoming_name(os.path.join(root, f))) for f in subs]
+        for f in subs:
+            kept_labels.add(where(f))
+        if fg:                          # a group's folder: its images are its pages, unless it has a file
+            batches, beside = ([imgs] if imgs and not subs else []), (imgs if subs else [])
+        else:                           # a loose image (an e-mail attachment): one submission each
+            batches, beside = [[f] for f in imgs], []
+        if beside:                      # the folder has its submission: its images are not a copy
+            for f in beside:
+                left.setdefault(where(f), collections.Counter())['.%s (beside a submission)' %
+                                                                 f.rsplit('.', 1)[-1].lower()] += 1
+        for batch in batches:
+            k += 1
+            dst = os.path.join(tmp, 'imagenes_%d.pdf' % k)
+            first = os.path.join(root, batch[0])
+            try:
+                images_to_pdf([os.path.join(root, f) for f in batch], dst)
+            except Exception:
+                for f in batch:
+                    left.setdefault(where(f), collections.Counter())['.%s (cannot be read)' %
+                                                                     f.rsplit('.', 1)[-1].lower()] += 1
+                continue
+            INCOMING[dst] = os.path.splitext(incoming_name(first))[0] + '.pdf'
+            found.append((dst, INCOMING[dst]))
+            converted.append((where(batch[0]), len(batch)))
+            kept_labels.add(where(batch[0]))
+        for f in rest:
+            kind = 'online text' if online else ('.' + f.rsplit('.', 1)[-1].lower() if '.' in f else 'no extension')
+            left.setdefault(where(f), collections.Counter())[kind] += 1
+    empty = sorted(l for l in left if l not in kept_labels and not l.startswith('('))
+    return sorted(found), dict(converted=converted, left=left, empty=empty, ids=ids, kept=kept_labels)
+
+
+def print_survey(rep):
+    """The lines of the --from report about the files that are not PDF or Word files."""
+    if rep['converted']:
+        print('  made into a PDF from images: %d  %s' % (len(rep['converted']), ', '.join(
+            '%s (%d image%s)' % (l, n, '' if n == 1 else 's') for l, n in rep['converted'])))
+    if rep['left']:
+        n = sum(sum(c.values()) for c in rep['left'].values())
+        print('  NOT brought in, of a type the tools cannot use: %d file(s)  %s' % (n, '; '.join(
+            '%s: %s' % (l, ', '.join('%s %d' % kv for kv in sorted(c.items()))) for l, c in sorted(rep['left'].items()))))
+        print('    convert each one to PDF on this computer (or ask the group for a PDF), put it in a folder '
+              'outside this one and bring it in with --from')
+    if rep['empty']:
+        print('  NOT IMPORTED, nothing usable from these groups: %s. Do not count them as groups that sent '
+              'nothing until someone has looked at their files' % ', '.join(rep['empty']))
+
+
+def record_not_imported(out_dir, rep):
+    """anonimizadas/no_importados.csv (grupo, archivos, tipos): the groups of this import whose files
+    were all left out, replacing what an earlier import said about the same groups. Labels and
+    counts only. Step 2 and comprobar_final.py read it."""
+    path = os.path.join(out_dir, NOT_IMPORTED)
+    rows = {}
+    if os.path.exists(path):
+        rows = {r['grupo']: r for r in tablas.read_rows(path, ('grupo',), NOT_IMPORTED)}
+    seen = {l for l in rep['left'] if not l.startswith('(')} | set(rep['kept'])   # this import's groups
+    for l in seen:
+        rows.pop(l, None)
+    for l in rep['empty']:
+        c = rep['left'][l]
+        rows[l] = {'grupo': l, 'archivos': sum(c.values()), 'tipos': '; '.join('%s %d' % kv for kv in sorted(c.items()))}
+    if not rows and not os.path.exists(path):
+        return
+    os.makedirs(out_dir, exist_ok=True)
+    with open(path, 'w', encoding='utf-8-sig', newline='') as fh:
+        w = csv.DictWriter(fh, fieldnames=['grupo', 'archivos', 'tipos'], extrasaction='ignore')
+        w.writeheader()
+        w.writerows(sorted(rows.values(), key=lambda r: order(r['grupo']) if tablas.group_label(r['grupo']) else ('~', 0)))
+
+
+def read_not_imported(out_dir):
+    path = os.path.join(out_dir, NOT_IMPORTED)
+    return {r['grupo']: r for r in tablas.read_rows(path, ('grupo',), NOT_IMPORTED)} if os.path.exists(path) else {}
+
+
+def record_ids(ps_dir, ids):
+    """Moodle's group ids, read from the download's folder names, added to estudiantes/grupos_moodle.txt
+    as 'S101 G1,104512' (one per line). Group labels and ids only; moodle.py reads the file. A group
+    with two different ids keeps both lines, and moodle.py then stops on it."""
+    if not ids:
+        return 0
+    path = os.path.join(ps_dir, 'estudiantes', IDS_FILE)
+    lines = set()
+    if os.path.exists(path):
+        with open(path, encoding='utf-8-sig', errors='replace') as fh:
+            lines = {l.strip() for l in fh if l.strip()}
+    lines |= {'%s,%s' % (g, i) for g, s in ids.items() for i in s}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write('\n'.join(sorted(lines, key=lambda l: (order(tablas.group_label(l)) if tablas.group_label(l) else ('~', 0), l))) + '\n')
+    return len(ids)
 
 
 def digest(path):
@@ -888,9 +1136,8 @@ def write_groups(rows, out_dir, students, groups, ent, has_name=lambda s: False)
     table_path = os.path.join(out_dir, 'grupos.csv')
     written = {}
     if os.path.exists(table_path):
-        with open(table_path, encoding='utf-8-sig', newline='') as fh:
-            written = {r['codigo'].strip(): ((r.get('grupo') or '').strip(), (r.get('fuente') or '').strip())
-                       for r in csv.DictReader(fh)}
+        written = {r['codigo'].strip(): ((r.get('grupo') or '').strip(), (r.get('fuente') or '').strip())
+                   for r in tablas.read_rows(table_path, ('codigo', 'grupo'), 'anonimizadas/grupos.csv')}
     table = []
     for code, f in sorted(rows):
         auto, by_names, by_label, n = group_of(os.path.join(ent, f), students, groups)
@@ -971,8 +1218,19 @@ def another_group(path, match_path, students):
     return len(ma) >= 2 and len(mb) >= 2 and len(ma & mb) < 2
 
 
-def import_from(src_dir, ent, key_path, dry, explain=False, students=()):
-    """Copy into entregas/ the submissions in src_dir that are not there yet."""
+def import_from(src_dir, ent, key_path, dry, explain=False, students=(), ps_dir=None, out_dir=None):
+    """Copy into entregas/ the submissions in src_dir that are not there yet. Images become a PDF, and
+    every file of another type is reported by group label and count (never dropped without a word)."""
+    tmp = os.path.join(ent, '_tmp_import')
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    try:
+        return _import_from(src_dir, ent, key_path, dry, explain, students, ps_dir, out_dir, tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _import_from(src_dir, ent, key_path, dry, explain, students, ps_dir, out_dir, tmp):
     code_of = {}
     if os.path.exists(key_path):
         with open(key_path, encoding='utf-8-sig', newline='') as fh:
@@ -983,7 +1241,7 @@ def import_from(src_dir, ent, key_path, dry, explain=False, students=()):
             p = os.path.join(ent, f)
             size_of[nfc(f)] = os.path.getsize(p)
             content[digest(p)] = code_of.get(nfc(f), '')
-    found = sorted(os.path.join(r, f) for r, _, fs in os.walk(src_dir) for f in fs if is_submission(f))
+    found, rep = survey(src_dir, tmp)
     brought, dups, dup_codes, twins, held, held_codes, clashes = 0, 0, set(), 0, 0, set(), 0
     NEW, new_names = '*', set()
     # The same work in another file (saved again in a viewer, downloaded another way):
@@ -1005,8 +1263,8 @@ def import_from(src_dir, ent, key_path, dry, explain=False, students=()):
         pairs = ['%s-%s (%d)' % (a, b, len(groups[a] & groups[b]))
                  for a in sorted(groups) for b in sorted(groups) if a < b and len(groups[a] & groups[b]) >= 2]
         print('  coded files sharing two or more students: %s' % (', '.join(pairs) or 'none'))
-    for pos, p in enumerate(found, 1):
-        name, size, dig = incoming_name(p), os.path.getsize(p), digest(p)
+    for pos, (p, name) in enumerate(found, 1):
+        size, dig = os.path.getsize(p), digest(p)
         mine = text_tokens(p)
         scored = sorted(((min(len(mine & t) / len(mine), len(mine & t) / len(t)), c)
                          for c, t in texts.items() if len(t) >= 50 and len(mine) >= 50), reverse=True)
@@ -1063,29 +1321,62 @@ def import_from(src_dir, ent, key_path, dry, explain=False, students=()):
         print('  rename a held file (e.g. add the group: "S101G6 problem set.pdf") and import it again')
     print('  %s entregas/: %d, of which %d with too little text to compare (scans?)'
           % ('would be copied to' if dry else 'copied to', brought, low_text))
+    print_survey(rep)
+    if not dry and out_dir:
+        record_not_imported(out_dir, rep)
+    if rep['ids']:
+        n = 0 if dry else record_ids(ps_dir, rep['ids'])
+        print('  Moodle group ids in the folder names: %d group(s)%s' % (
+            len(rep['ids']), ' (a dry run records nothing)' if dry else
+            ', recorded in estudiantes/%s for moodle.py (step 8)' % IDS_FILE if n else ''))
     print()
+    return rep
+
+
+class Options(argparse.ArgumentParser):
+    """argparse, with this script's own help (the docstring) and a short message on a wrong option."""
+    def error(self, message):
+        print('%s. Nothing done. See --help.' % message.replace('unrecognized arguments', 'unknown option(s)'))
+        sys.exit(2)
+
+
+def parse(argv):
+    p = Options(add_help=False, allow_abbrev=False)
+    p.add_argument('folder')
+    p.add_argument('roster', nargs='?')
+    for flag in ('--anonimizar', '--sin-anonimizar', '--again', '--all', '--dry-run', '--sin-ocr', '--explain'):
+        p.add_argument(flag, action='store_true')
+    p.add_argument('--from', dest='src')
+    p.add_argument('--only')
+    a = p.parse_args(argv)
+    if a.dry_run and not a.src:
+        p.error('--dry-run works only with --from <folder>')
+    if a.only and not a.again:
+        p.error('--only works only with --again')
+    if a.again and a.all:
+        p.error('--again and --all together: choose one')
+    return a
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
+    if len(sys.argv) < 2 or any(a in ('-h', '--help') for a in sys.argv[1:]):
         print(__doc__)
         return
-    argv, src, only = sys.argv[1:], None, None
-    if '--from' in argv:
-        k = argv.index('--from')
-        src, argv = argv[k + 1], argv[:k] + argv[k + 2:]
-    if '--only' in argv:
-        k = argv.index('--only')
-        only, argv = set(argv[k + 1].upper().split(',')), argv[:k] + argv[k + 2:]
-    args = [a for a in argv if not a.startswith('--')]
-    redo, again, dry = '--all' in argv, '--again' in argv, '--dry-run' in argv
-    ps_dir = os.path.abspath(args[0])
+    a = parse(sys.argv[1:])
+    src, only = a.src, (set(a.only.upper().split(',')) if a.only else None)
+    # the flags as choose_mode() reads them
+    argv = [f for f, on in (('--anonimizar', a.anonimizar), ('--sin-anonimizar', a.sin_anonimizar),
+                            ('--again', a.again), ('--all', a.all)) if on]
+    redo, again, dry = a.all, a.again, a.dry_run
+    ps_dir = os.path.abspath(a.folder)
     ent = os.path.join(ps_dir, 'entregas')
     own = os.path.join(ps_dir, 'estudiantes', 'roster.csv')
-    roster = args[1] if len(args) > 1 else own
+    roster = a.roster or own
     out_dir = os.path.join(ps_dir, 'anonimizadas')
     tmp_dir = os.path.join(ent, '_tmp')
     key_path = os.path.join(ent, 'clave_grupos.csv')
+    global LETTERS
+    LETTERS = letter_map(ps_dir)
     if not os.path.exists(roster):
         sys.exit('No class list: save the participants export from Moodle as '
                  'estudiantes/roster.csv (ARRANQUE.md says how), then run this again.')
@@ -1113,17 +1404,17 @@ def main():
         print('     or move them out; then import. Nothing done.')
         sys.exit(1)
     if src:
-        import_from(src, ent, key_path, dry, '--explain' in argv, students)
+        import_from(src, ent, key_path, dry, a.explain, students, ps_dir, out_dir)
         if dry:
             return
     plain = anon_mode is False
-    lang = None if plain or '--sin-ocr' in argv else ocr_language()
+    lang = None if plain or a.sin_ocr else ocr_language()
     if plain:
         print('route: WITHOUT anonymization. The copies in anonimizadas/ keep the names and IDs written in them.')
     else:
         print('route: anonymization')
         print('OCR of images: %s' % ('Tesseract, %s (on this computer)' % lang if lang else
-                                     'off (--sin-ocr)' if '--sin-ocr' in argv else
+                                     'off (--sin-ocr)' if a.sin_ocr else
                                      'not available here: names inside images are not searched'))
     covers = read_covers(os.path.join(out_dir, 'tapar.csv'))
     if plain and covers:
@@ -1133,7 +1424,21 @@ def main():
         if covers:
             print('tapar.csv deleted with the old copies: its codes no longer apply')
             covers = {}
+        # the TA's list of groups that sent nothing, and the groups whose files could not be brought
+        # in, are about groups, not codes: they stay
+        keep = {f: open(os.path.join(out_dir, f), 'rb').read() for f in ('sin_entrega.csv', NOT_IMPORTED)
+                if os.path.exists(os.path.join(out_dir, f))}
+        hand = 0
+        if os.path.exists(os.path.join(out_dir, 'grupos.csv')):
+            hand = sum(1 for r in tablas.read_rows(os.path.join(out_dir, 'grupos.csv'))
+                       if (r.get('fuente') or '').strip() not in AUTO_SOURCES)
         shutil.rmtree(out_dir, ignore_errors=True)
+        os.makedirs(out_dir)
+        for f, b in keep.items():
+            with open(os.path.join(out_dir, f), 'wb') as fh:
+                fh.write(b)
+        if hand:
+            print('--all: %d group(s) decided by hand in grupos.csv are lost with the old codes: decide them again' % hand)
     shutil.rmtree(tmp_dir, ignore_errors=True)
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(tmp_dir)
@@ -1147,6 +1452,14 @@ def main():
     if empty:                                  # failed downloads: nothing to code
         subs = [f for f in subs if f not in empty]
         print('%d empty file(s) in entregas/ skipped (a failed download?)' % len(empty))
+    other = collections.Counter(('.' + f.rsplit('.', 1)[-1].lower()) if '.' in f else 'no extension'
+                                for f in os.listdir(ent) if os.path.isfile(os.path.join(ent, f))
+                                and not is_submission(f) and not skippable(f) and f != 'clave_grupos.csv'
+                                and not f.startswith('revisar_'))
+    if other:                                  # counts by type only: never a file's name
+        print('NOT CODED: %d file(s) in entregas/ of a type the tools cannot use (%s). Bring images in with '
+              '--from (they are made into a PDF); convert anything else to PDF on this computer.'
+              % (sum(other.values()), ', '.join('%s %d' % kv for kv in sorted(other.items()))))
 
     # Codes already given keep their meaning, so a check or a grading already
     # started stays valid when a late submission arrives.
@@ -1173,8 +1486,11 @@ def main():
         p = os.path.join(ps_dir, f)
         if f.lower().endswith('.pdf'):
             common.update(t for w in words_of_pdf(p) for t in tokens(w))
-        elif f.lower().endswith('.docx'):
-            common.update(t for w in words_of_docx(p) for t in tokens(w))
+        elif is_office(f):
+            try:
+                common.update(t for w in words_of_docx(p) for t in tokens(w))
+            except Exception:
+                pass
     seen_in = {}
     for f in subs:
         p = os.path.join(ent, f)
@@ -1219,7 +1535,7 @@ def main():
             if os.path.exists(out):
                 open(out, 'r+b').close()       # open in a viewer: MuPDF would fail on save
             src = os.path.join(ent, f)
-            if f.lower().endswith('.docx'):
+            if is_office(f):
                 src = os.path.join(tmp_dir, code + '.pdf')
                 docx_to_pdf(os.path.join(ent, f), src)
             if plain:
@@ -1230,12 +1546,14 @@ def main():
                 n = anonymize(src, out, m, code, lone_spots, covers.get(code, ()), own, lang)
         except PermissionError:
             locked.append(code)          # open in a PDF viewer: Windows will not replace it
+            PROBLEMS.append(code)
             if os.path.exists(out):
                 key_rows.append((code, f))
             print('%-4s  open in another program, not replaced' % code)
             continue
         except Exception as e:
             # Never let an error message carry a student's file name or text.
+            PROBLEMS.append(code)
             print('%-4s  failed (%s); %s' % (code, type(e).__name__, 'not copied' if plain else 'not anonymized'))
             if os.path.exists(out):
                 key_rows.append((code, f))       # an earlier copy: the code still holds
@@ -1352,11 +1670,10 @@ def coverage(table, groups, out_dir):
     excused = set()
     path = os.path.join(out_dir, 'sin_entrega.csv')
     if os.path.exists(path):
-        with open(path, encoding='utf-8-sig', newline='') as fh:
-            for r in csv.DictReader(fh):
-                g = GROUP_LABEL.search(norm(r.get('grupo') or ''))
-                if g:
-                    excused.add('S%s G%d' % (g.group(1), int(g.group(2))))
+        for r in tablas.read_rows(path, ('grupo',), 'anonimizadas/sin_entrega.csv'):
+            g = GROUP_LABEL.search(norm(r.get('grupo') or ''))
+            if g:
+                excused.add('S%s G%d' % (g.group(1), int(g.group(2))))
     missing = sorted(on_roster - have - excused, key=order)
     print()
     print('coverage: %d roster groups in %s; with a copy: %d; in sin_entrega.csv: %d; NO COPY: %s'
@@ -1369,10 +1686,23 @@ def coverage(table, groups, out_dir):
     if both:
         print('  FIX: in sin_entrega.csv but with a copy: %s (take them out of sin_entrega.csv)'
               % ', '.join(both))
+    lost = read_not_imported(out_dir)
+    dropped = sorted((set(lost) & (on_roster - have)), key=order)
+    if dropped:
+        print('  NOT IMPORTED: %s sent files the tools cannot use (%s). They did send something: look at their '
+              'files, convert them to PDF and bring them in with --from, before you add any of them to '
+              'sin_entrega.csv' % (', '.join(dropped), '; '.join('%s: %s' % (g, lost[g].get('tipos') or '?') for g in dropped)))
     if missing:
         print('  for each: find the submission (e-mail, a draft in Moodle) or, once you know it')
         print('  sent nothing, add it to anonimizadas/sin_entrega.csv (grupo,motivo)')
 
 
-if __name__ == '__main__':
+def run():
     main()
+    if PROBLEMS:
+        print('NOT DONE for %s (see above): fix it and run again' % ', '.join(sorted(set(PROBLEMS), key=tablas.code_order)))
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    espacio.guard(run)

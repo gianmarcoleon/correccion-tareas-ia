@@ -31,15 +31,17 @@ that is found is a hint to confirm in its context, not a score. The grader still
 the work; the pre-check only saves it from hunting through a long text. Only the typed
 text of anonimizadas/ is read, never entregas/ or estudiantes/.
 """
-import csv
 import json
 import re
 import site
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves tools/ off the path
 sys.path.append(site.getusersitepackages())
+import espacio
 import fitz  # PyMuPDF
+import tablas
 
 MIN_TYPED = 300          # characters of typed text below which a copy is "probably handwritten"
 CONTEXT = 70             # characters of context on each side of a match
@@ -124,7 +126,9 @@ def check_item(item, pages, found_numbers):
 def main():
     args = [a for a in sys.argv[1:]]
     if not args or args[0] in ("-h", "--help"):
-        sys.exit(__doc__)
+        print(__doc__)
+        sys.exit(0 if args else 2)
+    espacio.check_options(args, values=("--out",))
     P = args.pop(0)
     out = Path(args[args.index("--out") + 1]) if "--out" in args else Path(P) / "correccion" / "prechequeo"
     if "--out" in args:
@@ -134,13 +138,13 @@ def main():
     if not checks:
         sys.exit("The rubric has no \"numerico\" entries: nothing to pre-check.")
     src = Path(P) / "anonimizadas"
-    groups = {}
-    if (src / "grupos.csv").exists():
-        with open(src / "grupos.csv", encoding="utf-8", newline="") as fh:
-            groups = {r["codigo"]: r["grupo"] for r in csv.DictReader(fh)}
+    groups = tablas.read_groups(P)
     seminars = tuple(rubric.get("seminarios") or ())
-    codes = args or sorted(p.stem for p in src.glob("G*.pdf"))
+    codes = [a.upper() for a in args] or sorted((p.stem for p in src.glob("G*.pdf")), key=tablas.code_order)
     if seminars and not args:
+        lost = tablas.without_group(groups, codes, seminars)
+        if lost:
+            print("left out, no group (the rubric's seminarios need one): %s" % " ".join(lost))
         codes = [c for c in codes if groups.get(c, "").startswith(seminars)]
     out.mkdir(parents=True, exist_ok=True)
     tally = {c["id"]: [0] * len(c["numerico"]) for c in checks}      # copies where each number was found
@@ -191,4 +195,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

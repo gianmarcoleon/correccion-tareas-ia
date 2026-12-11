@@ -40,7 +40,11 @@ def main():
         elif a == "--dir":
             folder = Path(rest.pop(0))
         elif a in ("--puntos", "--a", "--texto"):
+            if not rest:
+                sys.exit("%s needs a value (see --help)" % a)
             opts[a] = rest.pop(0)
+        else:
+            sys.exit("unknown option or extra word: %s. Nothing done (see --help)" % a)
     if not opts:
         sys.exit("Give --puntos, --a or --texto.")
     rpath = P / "rubrica.json"

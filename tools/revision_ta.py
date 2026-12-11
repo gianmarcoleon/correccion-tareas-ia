@@ -34,8 +34,12 @@ aplicar    applies the filled-in rows to correccion/Gnn.json: score, failure cod
            - sets the score as a ruling for that copy in lectura2/<code>/tarea.json and rutas.csv,
              when the second pass has been prepared,
            - appends the calls to the table of calls in the rulings file, so a rerun keeps them
-             (--decisiones if there is more than one rulings file),
-           - adds every change to correccion/revision_ta_log.csv.
+             (--decisiones if there is more than one rulings file). An "ok" that keeps the score of
+             a check that was not flagged is not a call: it is left out of that table and of
+             lectura2 (the log still has it),
+           - adds every change to correccion/revision_ta_log.csv,
+           - prints every score it changes (code, group, check, old -> new), and a warning when 95%
+             or more of the rows kept the grader's proposal: then look at a few copies yourself.
            Then run finish_grading.py, which checks the whole file again.
 
 casos      groups the open flags into cases: one row per check and kind of doubt (tipo_duda, which
@@ -64,15 +68,30 @@ aplicar-casos  applies casos.csv: each decided case becomes per-copy rows applie
 copias     the session's proposals on copying and AI, from correccion/propuestas_copia.csv (the session
            writes it from similitud.py and the copies: grupo, tipo, bloque, evidencia; tipo is COPIA,
            COPIA_IA or AVISO_IA), as a table for the TA, with the suspicion scores and the similar pairs.
-           The standard AI message comes from politicas.md. The TA writes ok or no in confirmar.
-aplicar-copias  confirmed rows go to correccion/copias.csv (the block and the completeness checks that
-           point to it score 0, with the message) and correccion/aviso_ia.csv (a note on page 1, no
-           points lost), which finish_grading.py applies; "no" takes a group out of them. The graders'
-           files are not changed, so a reversal costs nothing.
+           The standard AI message comes from politicas.md, and so does what each kind costs: the
+           items "Partial copying in one exercise (`COPIA`), what it costs …", "Obvious copy-paste
+           from AI (`COPIA_IA`) …" and "AI suspicion … (`AVISO_IA`) …", answered after the "):" with
+           that exercise, the whole submission, half the grade or a note only (in English, Spanish
+           or Catalan). que_supone says it. A kind that is proposed and whose item is blank or not
+           one of these stops the command, saying what to write. The TA writes ok or no in confirmar.
+aplicar-copias  applies each confirmed row as politicas.md says, and prints what it costs (the block's
+           points before -> 0):
+             that exercise         correccion/copias.csv, one row: that block and the completeness
+                                   checks that point to it score 0, with the message;
+             the whole submission  correccion/copias.csv, one row per block of the rubric;
+             half the grade        correccion/mitad.csv, the group keeps half of its grade;
+             a note only           correccion/aviso_ia.csv, a note on page 1, no points lost.
+           finish_grading.py applies those files. "no" takes a group out of them (from mitad.csv only
+           the rows this command wrote). Every confirmation is recorded in
+           correccion/copias_confirmadas.csv (grupo, codigo, tipo, bloque, coste, mensaje), which
+           comprobar_final.py checks against the grades. The graders' files are not changed, so a
+           reversal costs nothing. A warning when 95% or more of the rows confirm the proposal.
 
 estado     what is still open: flags per TA (or per seminar) and group, and the suspicions of 2
            or 3 in notas.csv.
 
+Tables may come back from Excel saved with ";" or "," and as UTF-8 or cp1252. An unknown option is
+refused. With CORRECCION_DEBUG=1 an unexpected error shows its full traceback (on this computer only).
 Never reads entregas/ or estudiantes/. Prints only codes, groups, checks and counts.
 """
 import csv
@@ -83,6 +102,11 @@ import os
 import re
 import shutil
 import sys
+import unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
+import espacio
+import tablas
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -98,20 +122,16 @@ def fmt(x):
 
 
 def read_csv(path):
-    raw = open(path, "rb").read().decode("utf-8-sig")
-    head = raw.splitlines()[0] if raw.strip() else ""
-    delim = max(";,\t", key=head.count)
-    return list(csv.DictReader(io.StringIO(raw, newline=""), delimiter=delim))
+    """Rows of a table a person may have saved again in Excel (";" or ",", UTF-8 or cp1252)."""
+    return tablas.read_rows(path)
 
 
 def load(ps):
     rub = json.load(open(os.path.join(ps, "rubrica.json"), encoding="utf-8"))
     specs = {c["id"]: c for b in rub["bloques"] for c in b["checks"]}
-    groups = {}
-    with open(os.path.join(ps, "anonimizadas", "grupos.csv"), encoding="utf-8-sig", newline="") as fh:
-        for r in csv.DictReader(fh):
-            groups[r["codigo"]] = r["grupo"]
-    return rub, specs, groups
+    if not os.path.exists(os.path.join(ps, "anonimizadas", "grupos.csv")):
+        sys.exit("anonimizadas/grupos.csv is missing: the copies have no groups yet (step 2)")
+    return rub, specs, tablas.read_groups(ps)
 
 
 def to_code(text, groups):
@@ -371,9 +391,12 @@ def apply_rows(ps, rows, args, rules=()):
         if isinstance(res, str):
             errors.append("%s: %s" % (tag, res))
         else:
-            todo.append((code, cid, res, cur))
+            # an "ok" that keeps the score of a check nobody flagged is no call (A15): it is logged only
+            quiet = ((r.get("decision") or "").strip().lower() in OK_WORDS and abs(res[0] - cur["puntos"]) < 1e-9
+                     and not cur.get("revisar"))
+            todo.append((code, cid, res, cur, quiet))
     seen = {}
-    for code, cid, res, cur in todo:
+    for code, cid, res, cur, _ in todo:
         if (code, cid) in seen:
             errors.append("%s %s appears twice in the table" % (groups[code], cid))
         seen[(code, cid)] = 1
@@ -382,8 +405,10 @@ def apply_rows(ps, rows, args, rules=()):
         print("  problem: " + e)
     if errors:
         sys.exit("nothing written: fix the rows above and run again")
-    if "--dry-run" in args or not todo:
-        print("dry run: nothing written" if "--dry-run" in args else "nothing to apply")
+    dry = "--dry-run" in args
+    report_changes([(code, groups[code], cid, cur["puntos"], res[0]) for code, cid, res, cur, _ in todo], dry)
+    if dry or not todo:
+        print("dry run: nothing written" if dry else "nothing to apply")
         return
     dec_file = ruling_file(ps, args)
     folder = out_dir(ps)
@@ -391,7 +416,7 @@ def apply_rows(ps, rows, args, rules=()):
     back = os.path.join(folder, "backup_revision", stamp)
     os.makedirs(back, exist_ok=True)
     log_rows, table_rows = [], []
-    for code, cid, (pts, cod, text, field), cur in todo:
+    for code, cid, (pts, cod, text, field), cur, quiet in todo:
         shutil.copyfile(os.path.join(jdir(ps), code + ".json"), os.path.join(back, code + ".json")) \
             if not os.path.exists(os.path.join(back, code + ".json")) else None
         before = (cur["puntos"], cur.get("fallo", ""), cur.get("detalle") or cur.get("comentario") or "", cur.get("motivo_revisar", ""))
@@ -411,14 +436,17 @@ def apply_rows(ps, rows, args, rules=()):
         log_rows.append({"fecha": datetime.date.today().isoformat(), "ta": who, "grupo": groups[code], "codigo": code,
                          "check": cid, "antes": fmt(before[0]), "despues": fmt(pts), "fallo": cod or "",
                          "comentario": text, "motivo_anterior": before[3], "regla": reg.get((code, cid), "")})
-        table_rows.append((groups[code], code, cid, fmt(pts), (text or ("fallo " + cod if cod else "")).replace("|", "/")))
+        if not quiet:
+            table_rows.append((groups[code], code, cid, fmt(pts), (text or ("fallo " + cod if cod else "")).replace("|", "/")))
     for code in cache:
         with open(os.path.join(jdir(ps), code + ".json"), "w", encoding="utf-8") as fh:
             json.dump(cache[code], fh, ensure_ascii=False, indent=1)
     # lectura2: the score becomes a fixed one for that copy
     n2 = 0
-    for code, cid, (pts, *_), cur in todo:
+    for code, cid, (pts, *_), cur, quiet in todo:
         tj = os.path.join(ps, "lectura2", code, "tarea.json")
+        if quiet:
+            continue
         if os.path.exists(tj):
             t = json.load(open(tj, encoding="utf-8"))
             for k in ("imagen", "texto"):
@@ -439,13 +467,14 @@ def apply_rows(ps, rows, args, rules=()):
             n2 += 1
     # the table of calls
     new_file = not os.path.exists(dec_file)
-    with open(dec_file, "a", encoding="utf-8") as fh:
-        if new_file:
-            fh.write("# Decisiones\n")
-        fh.write("\n## Calls from revision_ta, %s%s\n\n" % (datetime.date.today().isoformat(), " (%s)" % who if who else ""))
-        fh.write("| Group | Code | Check | Decision | Why |\n|---|---|---|---|---|\n")
-        for t in table_rows:
-            fh.write("| %s | %s | %s | %s | %s |\n" % t)
+    if table_rows:
+        with open(dec_file, "a", encoding="utf-8") as fh:
+            if new_file:
+                fh.write("# Decisiones\n")
+            fh.write("\n## Calls from revision_ta, %s%s\n\n" % (datetime.date.today().isoformat(), " (%s)" % who if who else ""))
+            fh.write("| Group | Code | Check | Decision | Why |\n|---|---|---|---|---|\n")
+            for t in table_rows:
+                fh.write("| %s | %s | %s | %s | %s |\n" % t)
     logp = os.path.join(folder, "revision_ta_log.csv")
     fresh = not os.path.exists(logp)
     with open(logp, "a", encoding="utf-8-sig" if fresh else "utf-8", newline="") as fh:
@@ -458,8 +487,27 @@ def apply_rows(ps, rows, args, rules=()):
         write_rules(ps, rules, who, dec_file)
     changed = sum(1 for x in log_rows if x["antes"] != x["despues"])
     print("applied %d row(s) in %d copies (%d change the score); backups in %s" % (len(todo), len(cache), changed, back))
-    print("calls added to %s; log in correccion/revision_ta_log.csv; %d fixed in lectura2" % (os.path.relpath(dec_file, ps), n2))
+    quiet = len(todo) - len(table_rows)
+    print("%d call(s) added to %s%s; log in correccion/revision_ta_log.csv; %d fixed in lectura2"
+          % (len(table_rows), os.path.relpath(dec_file, ps),
+             " (%d ok on checks nobody flagged: in the log only)" % quiet if quiet else "", n2))
     print("next: python ../../tools/finish_grading.py . rubrica.json --out correccion")
+
+
+def report_changes(rows, dry=False):
+    """Print every score that changes, [(code, group, check, old, new)], and warn when nearly every
+    row kept the grader's proposal: a review that changes nothing may not have looked."""
+    changed = [r for r in rows if abs(r[3] - r[4]) > 1e-9]
+    for code, g, cid, old, new in sorted(changed, key=lambda r: (tablas.code_order(r[0]), r[2])):
+        print("  %s%s (%s) %s: %s -> %s" % ("would change " if dry else "", code, g, cid, fmt(old), fmt(new)))
+    print("scores %s: %d of %d row(s)" % ("that would change" if dry else "changed", len(changed), len(rows)))
+    warn_unchanged(len(rows) - len(changed), len(rows), "kept the grader's proposal")
+
+
+def warn_unchanged(same, total, what):
+    if total >= 3 and same >= 0.95 * total:
+        print("WARNING: %d of %d row(s) %s. That is possible, but before you go on, open a few of these "
+              "copies (their annotated PDF, correccion/*_comentado.pdf) and check that you agree with them." % (same, total, what))
 
 
 # ------------------------------------------------------------------ casos
@@ -718,9 +766,71 @@ def write_rules(ps, rules, who, dec_file):
 
 
 # ------------------------------------------------------------------ copias
-KINDS = {"COPIA": "copied from another group or from a solution: the exercise scores 0",
-         "COPIA_IA": "an obvious copy-paste from AI: treated as copying, the exercise scores 0",
-         "AVISO_IA": "AI suspicion: a note for the students, no points lost"}
+KINDS = {"COPIA": "copied from another group or from a solution",
+         "COPIA_IA": "an obvious copy-paste from AI",
+         "AVISO_IA": "AI suspicion that is not an obvious copy-paste"}
+# what a confirmed proposal costs, as politicas.md says it: the answer's words in en, es and ca
+COSTS = {"mitad": (r"\bhalf\b|\bmitad\b|\bmeitat\b", "half the grade: the group keeps half of its grade"),
+         "entrega": (r"\bwhole\b|\bentire\b|\ball (?:the )?(?:blocks|exercises)\b|toda la entrega|entrega entera|"
+                     r"todos los ejercicios|tota l.entrega|entrega sencera|tots els exercicis",
+                     "the whole submission: every block scores 0"),
+         "ejercicio": (r"\bexercise\b|\bejercicio\b|\bexercici\b|\bblock\b|\bbloque\b|\bbloc\b",
+                       "that exercise: the block, and the checks that point to it, score 0"),
+         "nota": (r"\bnote\b|\bnota\b|\baviso\b|\bavis\b|\bno points\b|sin perder puntos|sense perdre punts",
+                  "a note only: a note on page 1, no points lost")}
+ANSWERS = "that exercise; the whole submission; half the grade; a note only"
+
+
+def plain(text):
+    return "".join(ch for ch in unicodedata.normalize("NFKD", text or "") if not unicodedata.combining(ch)).lower()
+
+
+def cost_of(answer):
+    """'ejercicio', 'entrega', 'mitad', 'nota' or None, from a politicas.md answer."""
+    a = plain(answer)
+    for key in ("mitad", "entrega", "ejercicio", "nota"):         # "half of the whole grade" is half
+        if re.search(COSTS[key][0], a):
+            return key
+    return None
+
+
+def policy_costs(ps):
+    """{kind: (cost or None, the answer as written)} from the items of politicas.md that name
+    (`COPIA`), (`COPIA_IA`) and (`AVISO_IA`); a kind with no item is left out."""
+    p = os.path.join(ps, "politicas.md")
+    out = {}
+    if not os.path.exists(p):
+        return out
+    for line in open(p, encoding="utf-8"):
+        for kind in KINDS:
+            if "(`%s`)" % kind in line and kind not in out:
+                rest = line.split("(`%s`)" % kind, 1)[1]
+                answer = rest.split("):", 1)[1].strip() if "):" in rest else ""
+                out[kind] = (cost_of(answer) if answer else None, answer)
+    return out
+
+
+def cost_problems(costs, kinds):
+    """What to write in politicas.md for the kinds proposed whose cost cannot be read."""
+    out = []
+    for kind in sorted(kinds):
+        cost, answer = costs.get(kind, (None, None))
+        if cost:
+            continue
+        if answer is None:
+            out.append("politicas.md has no item for `%s` (\"…(`%s`), what it costs (…): <answer>\"): add it, "
+                       "with one of: %s" % (kind, kind, ANSWERS))
+        elif not answer:
+            out.append("politicas.md: the item for `%s` has no answer after the \"):\". The person who sets the "
+                       "policies writes one of: %s" % (kind, ANSWERS))
+        else:
+            out.append("politicas.md: the answer for `%s` (%r) is not one of: %s. Write it in those words "
+                       "(Spanish and Catalan work too)" % (kind, answer, ANSWERS))
+    return out
+
+
+def que_supone(kind, cost):
+    return "%s; costs %s" % (KINDS[kind], COSTS[cost][1])
 
 
 def ai_message(ps):
@@ -751,8 +861,16 @@ def copias(ps, args):
         notas = {r.get("grupo"): r for r in read_csv(np_)}
     keep = set(chosen_codes(ps, groups, args))
     msg = ai_message(ps)
+    costs = policy_costs(ps)
     rows, errors = [], []
-    for n, r in enumerate(read_csv(prop), 2):
+    proposals = read_csv(prop)
+    stop = cost_problems(costs, {(r.get("tipo") or "").strip().upper() for r in proposals} & set(KINDS))
+    if stop:
+        for x in stop:
+            print("  " + x)
+        sys.exit("STOPPED: what a confirmed proposal costs comes from politicas.md (section on copying and AI). "
+                 "Nothing written.")
+    for n, r in enumerate(proposals, 2):
         code = to_code(r.get("grupo") or r.get("codigo"), groups)
         kind = (r.get("tipo") or "").strip().upper()
         if not code:
@@ -761,7 +879,7 @@ def copias(ps, args):
         if kind not in KINDS:
             errors.append("row %d (%s): tipo %r is not %s" % (n, groups[code], kind, ", ".join(KINDS)))
             continue
-        if kind != "AVISO_IA" and (r.get("bloque") or "").strip() not in blocks:
+        if costs[kind][0] == "ejercicio" and (r.get("bloque") or "").strip() not in blocks:
             errors.append("row %d (%s): bloque %r is not a block of the rubric (%s)" % (n, groups[code], r.get("bloque"), ", ".join(sorted(blocks))))
             continue
         if code not in keep:
@@ -769,7 +887,7 @@ def copias(ps, args):
         g = groups[code]
         nr = notas.get(g, {})
         rows.append({"grupo": g, "codigo": code, "tipo": kind, "bloque": (r.get("bloque") or "").strip(),
-                     "que_supone": KINDS[kind], "evidencia": (r.get("evidencia") or "").strip(),
+                     "que_supone": que_supone(kind, costs[kind][0]), "evidencia": (r.get("evidencia") or "").strip(),
                      "sosp_solucionario": nr.get("sosp_solucionario", ""), "sosp_ia": nr.get("sosp_ia", ""),
                      "pares_similares": nr.get("pares_similares", ""),
                      "mensaje": msg if kind in ("COPIA_IA", "AVISO_IA") else "", "confirmar": ""})
@@ -798,27 +916,51 @@ def copias(ps, args):
 
 
 def aplicar_copias(ps, args):
-    """Confirmed proposals go to correccion/copias.csv (exercise to 0) and correccion/aviso_ia.csv (note only),
-    which finish_grading.py applies; reversed ones are taken out of them. The graders' JSON files are not changed."""
+    """Confirmed proposals are applied as politicas.md says (copias.csv, mitad.csv or aviso_ia.csv, which
+    finish_grading.py applies) and recorded in copias_confirmadas.csv; reversed ones are taken out. The
+    graders' JSON files are not changed."""
     rub, specs, groups = load(ps)
     opt = lambda k: args[args.index(k) + 1] if k in args else None
     table = [a for a in args[2:] if not a.startswith("--") and a.lower().endswith(".csv")]
     if not table:
         sys.exit("say which table to apply: aplicar-copias . correccion/revision/copias.csv")
+    blocks = [b["id"] for b in rub["bloques"]]
+    costs = policy_costs(ps)
     ok_rows, no_rows, pending, errors = [], [], [], []
-    for n, r in enumerate(read_csv(table[0]), 2):
+    rows = read_csv(table[0])
+    stop = cost_problems(costs, {(r.get("tipo") or "").strip().upper() for r in rows
+                                 if (r.get("confirmar") or "").strip().lower() in OK_WORDS} & set(KINDS))
+    for x in stop:
+        print("  " + x)
+    if stop:
+        sys.exit("STOPPED: what a confirmed proposal costs comes from politicas.md. Nothing written.")
+    for n, r in enumerate(rows, 2):
         code = to_code(r.get("codigo") or r.get("grupo"), groups)
         if not code:
             errors.append("row %d: group not found" % n)
             continue
+        kind = (r.get("tipo") or "").strip().upper()
         c = (r.get("confirmar") or "").strip().lower()
         if c in OK_WORDS:
+            if kind not in KINDS:
+                errors.append("row %d (%s): tipo %r is not %s" % (n, groups[code], kind, ", ".join(KINDS)))
+                continue
+            cost = costs[kind][0]
             if not (r.get("mensaje") or "").strip():
                 errors.append("row %d (%s): confirmed, but mensaje (what the students read) is empty" % (n, groups[code]))
                 continue
-            ok_rows.append((code, r))
-        elif c in ("no", "revertir", "rechazar"):
-            no_rows.append((code, r))
+            if cost == "ejercicio" and (r.get("bloque") or "").strip() not in blocks:
+                errors.append("row %d (%s): %s costs that exercise, but bloque %r is not a block of the rubric (%s)"
+                              % (n, groups[code], kind, r.get("bloque"), ", ".join(blocks)))
+                continue
+            said = (r.get("que_supone") or "").strip()
+            if said and said != que_supone(kind, cost):
+                errors.append("row %d (%s): the table says %r but politicas.md now says %r: run copias again so "
+                              "the TA confirms what it costs now" % (n, groups[code], said, que_supone(kind, cost)))
+                continue
+            ok_rows.append((code, r, cost))
+        elif c in ("no", "revertir", "rechazar", "revert"):
+            no_rows.append((code, r, None))
         else:
             pending.append(groups[code])
     print("%d confirmed, %d reversed, %d pending%s" % (len(ok_rows), len(no_rows), len(pending),
@@ -827,6 +969,9 @@ def aplicar_copias(ps, args):
         print("  problem: " + e)
     if errors:
         sys.exit("nothing written: fix the rows above and run again")
+    for code, r, cost in ok_rows:
+        print("  " + cost_line(ps, rub, code, groups[code], r, cost))
+    warn_unchanged(len(ok_rows), len(ok_rows) + len(no_rows), "confirm the session's proposal")
     if "--dry-run" in args:
         print("dry run: nothing written")
         return
@@ -838,21 +983,44 @@ def aplicar_copias(ps, args):
 
     def save_csv(name, cols, rows):
         with open(os.path.join(folder, name), "w", encoding="utf-8-sig", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=cols)
+            w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
             w.writeheader()
             w.writerows(rows)
 
-    touched = {groups[c] for c, _ in ok_rows + no_rows}
+    touched = {groups[c] for c, _, _ in ok_rows + no_rows}
+    record = load_csv(CONFIRMED)
+    mine = {(x.get("grupo"), (x.get("mensaje") or "").strip()) for x in record if x.get("coste") == "mitad"}
+    record = [x for x in record if x.get("grupo") not in touched]
     cop = [x for x in load_csv("copias.csv") if x.get("grupo") not in touched]
     avi = [x for x in load_csv("aviso_ia.csv") if x.get("grupo") not in touched]
-    for code, r in ok_rows:
-        g, kind = groups[code], r["tipo"].strip().upper()
-        if kind == "AVISO_IA":
-            avi.append({"grupo": g, "mensaje": r["mensaje"].strip()})
+    # mitad.csv may hold rows written by hand: only the ones this command wrote are taken out
+    half = [x for x in load_csv("mitad.csv")
+            if not (x.get("grupo") in touched and (x.get("grupo"), (x.get("mensaje") or "").strip()) in mine)]
+    today = datetime.date.today().isoformat()
+    for code, r, cost in ok_rows:
+        g, kind, msg = groups[code], r["tipo"].strip().upper(), r["mensaje"].strip()
+        bl = (r.get("bloque") or "").strip()
+        if cost == "ejercicio":
+            cop.append({"grupo": g, "bloque": bl, "tipo": kind, "mensaje": msg})
+        elif cost == "entrega":
+            cop += [{"grupo": g, "bloque": b, "tipo": kind, "mensaje": msg} for b in blocks]
+        elif cost == "mitad":
+            if not any(x.get("grupo") == g for x in half):
+                half.append({"grupo": g, "mensaje": msg})
         else:
-            cop.append({"grupo": g, "bloque": r["bloque"].strip(), "tipo": kind, "mensaje": r["mensaje"].strip()})
+            same = [x for x in avi if x.get("grupo") == g]
+            if same:
+                if msg not in same[0]["mensaje"]:
+                    same[0]["mensaje"] = same[0]["mensaje"].strip() + " " + msg
+            else:
+                avi.append({"grupo": g, "mensaje": msg})
+        record.append({"fecha": today, "ta": opt("--ta") or "", "grupo": g, "codigo": code, "tipo": kind,
+                       "bloque": bl if cost == "ejercicio" else "", "coste": cost, "mensaje": msg})
     save_csv("copias.csv", ["grupo", "bloque", "tipo", "mensaje"], cop)
     save_csv("aviso_ia.csv", ["grupo", "mensaje"], avi)
+    if half or os.path.exists(os.path.join(folder, "mitad.csv")):
+        save_csv("mitad.csv", ["grupo", "mensaje"], half)
+    save_csv(CONFIRMED, ["fecha", "ta", "grupo", "codigo", "tipo", "bloque", "coste", "mensaje"], record)
     logp = os.path.join(folder, "revision_ta_log.csv")
     fresh = not os.path.exists(logp)
     with open(logp, "a", encoding="utf-8-sig" if fresh else "utf-8", newline="") as fh:
@@ -860,13 +1028,39 @@ def aplicar_copias(ps, args):
                                            "comentario", "motivo_anterior", "regla"])
         if fresh:
             w.writeheader()
-        for code, r in ok_rows + no_rows:
-            w.writerow({"fecha": datetime.date.today().isoformat(), "ta": opt("--ta") or "", "grupo": groups[code],
+        for code, r, cost in ok_rows + no_rows:
+            w.writerow({"fecha": today, "ta": opt("--ta") or "", "grupo": groups[code],
                         "codigo": code, "check": r.get("bloque") or "", "antes": r.get("tipo"),
-                        "despues": "confirmed" if (code, r) in ok_rows else "reversed", "fallo": "",
+                        "despues": "confirmed (%s)" % cost if cost else "reversed", "fallo": "",
                         "comentario": r.get("mensaje", ""), "motivo_anterior": r.get("evidencia", ""), "regla": "copias"})
-    print("correccion/copias.csv: %d group(s); correccion/aviso_ia.csv: %d group(s)" % (len(cop), len(avi)))
+    print("correccion/copias.csv: %d row(s); aviso_ia.csv: %d group(s); mitad.csv: %d group(s); confirmations in "
+          "correccion/%s: %d" % (len(cop), len(avi), len(half), CONFIRMED, len(record)))
     print("next: python ../../tools/finish_grading.py . rubrica.json --out correccion")
+
+
+CONFIRMED = "copias_confirmadas.csv"
+
+
+def cost_line(ps, rub, code, g, r, cost):
+    """What a confirmed proposal costs this copy, from its graded file: the block's points before -> 0."""
+    kind = r["tipo"].strip().upper()
+    try:
+        got = {c["id"]: c["puntos"] for c in json.load(open(os.path.join(jdir(ps), code + ".json"),
+                                                            encoding="utf-8"))["checks"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        got = {}
+    pts = lambda b: (sum(got.get(c["id"], 0) for c in b["checks"]), sum(c["max"] for c in b["checks"]))
+    bl = (r.get("bloque") or "").strip()
+    if cost == "ejercicio":
+        b = next(x for x in rub["bloques"] if x["id"] == bl)
+        return "%s (%s) %s: block %s %s of %s -> 0 (and the checks that point to it)" % (
+            code, g, kind, bl, fmt(pts(b)[0]), fmt(pts(b)[1]))
+    if cost == "entrega":
+        return "%s (%s) %s: every block -> 0 (%s)" % (code, g, kind, ", ".join(
+            "%s %s -> 0" % (b["id"], fmt(pts(b)[0])) for b in rub["bloques"]))
+    if cost == "mitad":
+        return "%s (%s) %s: half of the grade (mitad.csv)" % (code, g, kind)
+    return "%s (%s) %s: a note on page 1, no points lost" % (code, g, kind)
 
 
 # ------------------------------------------------------------------ estado
@@ -918,6 +1112,12 @@ def estado(ps, args):
 
 def main():
     args = sys.argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    espacio.check_options(args, flags=("--aceptar-vacios", "--dry-run", "--sin-propuesta", "--todo"),
+                          values=("--decisiones", "--dir", "--grupos", "--regla", "--salida", "--seminario", "--ta",
+                                  "--tas"))
     global JDIR
     if "--dir" in args:
         JDIR = args[args.index("--dir") + 1]
@@ -934,10 +1134,15 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except FileNotFoundError as e:
+        if os.environ.get("CORRECCION_DEBUG") == "1":
+            raise
         # the file name only (a code, a table): no path, nothing from entregas/ or estudiantes/
         print("failed: file not found: %s (graded files of the first pass: add --dir correccion/pasada1)"
               % os.path.basename(str(e.filename or "")))
         sys.exit(1)
     except Exception as e:
-        print("failed: %s" % type(e).__name__)
+        if os.environ.get("CORRECCION_DEBUG") == "1":
+            raise
+        print("failed: %s. Nothing else is shown (it could hold a name); CORRECCION_DEBUG=1 shows the details "
+              "on this computer" % type(e).__name__)
         sys.exit(1)

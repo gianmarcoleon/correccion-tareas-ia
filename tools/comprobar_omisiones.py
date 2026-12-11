@@ -43,6 +43,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
 import espacio
+import tablas
 
 SHARED = ("rubrica.json", "criterios.md", "preguntas_core.md")
 FIELDS = ("id", "puntos", "pagina", "evidencia", "revisar", "motivo_revisar", "medio")   # plus "fallo" or "comentario"
@@ -113,7 +114,7 @@ def reads_by_code(session, lec, out_dir):
             if codes is None and e.get("type") == "user":
                 c = m.get("content")
                 t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict))
-                codes = list(dict.fromkeys(re.findall(r"\bG\d\d\b", t.split("\n")[0])))
+                codes = list(dict.fromkeys(tablas.CODE.findall(t.split("\n")[0])))
                 mine = same_path(message_path(t, "<OUT>"), out_dir) if "<OUT>" in t else False
             if e.get("type") == "assistant":
                 for x in m.get("content") or []:
@@ -128,6 +129,10 @@ def reads_by_code(session, lec, out_dir):
 
 
 def main():
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__)
+        return
+    espacio.check_options(sys.argv[1:], flags=("--todas", "--marcar", "--sin-dec"))
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) < 3:
         sys.exit(__doc__)
@@ -217,4 +222,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

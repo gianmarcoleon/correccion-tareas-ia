@@ -215,7 +215,13 @@ def tiny_task(name):
     write(os.path.join(P, "rubrica.json"), json.dumps(rub, ensure_ascii=False))
     write(os.path.join(P, "anonimizadas", "grupos.csv"), "codigo,grupo\nG01,S101 G1\nG02,S102 G1\n")
     write(os.path.join(P, "politicas.md"),
-          '- The message students read when a copy is flagged for AI: "Mensaje de aviso inventado."\n')
+          '- The message students read when a copy is flagged for AI: "Mensaje de aviso inventado."\n'
+          "- Partial copying in one exercise (`COPIA`), what it costs (that exercise; the whole submission; "
+          "half the grade): that exercise\n"
+          "- Obvious copy-paste from AI (`COPIA_IA`), what it costs (that exercise; the whole submission; "
+          "a note only): la meitat de la nota\n"
+          "- AI suspicion that is not an obvious copy-paste (`AVISO_IA`), what it costs (a note only, or more): "
+          "a note only\n")
     for code in ("G01", "G02"):
         g = {"codigo": code, "posible_copia": False, "motivo_copia": "", "comentario_general": "Bien.",
              "checks": [{"id": "1a", "puntos": 0.5, "fallo": "MEDIO", "pagina": 1, "evidencia": "tres palabras aquí",

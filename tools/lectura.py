@@ -50,8 +50,11 @@ import site
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
 sys.path.append(site.getusersitepackages())
+import espacio
 import fitz  # PyMuPDF
+import tablas
 
 MAX_SIDE = 1500
 MAX_PIXELS = 1_150_000
@@ -227,9 +230,14 @@ def write_list(folder, files):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     P, out, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
+    if not (rest and rest[0] == "--una"):
+        espacio.check_options(sys.argv[1:])
     if rest and rest[0] == "--una":           # internal: one submission in this process
         code, pages = rest[1], rest[2]
         only = None if pages == "*" else {int(x) for x in pages.split(",") if x}
@@ -243,8 +251,8 @@ def main():
         mb = sum(os.path.getsize(x) for x in paths) / 1e6
         print(f"{code}: {n} reading pages in {len(paths)} files ({mb:.1f} MB), {n_pics} pictures, {n_det} with close-ups")
         return
-    codes = rest or sorted(f[:-4] for f in os.listdir(os.path.join(P, "anonimizadas"))
-                           if f.startswith("G") and f.endswith(".pdf"))
+    codes = rest or sorted((f[:-4] for f in os.listdir(os.path.join(P, "anonimizadas"))
+                            if f.startswith("G") and f.endswith(".pdf")), key=tablas.code_order)
     sol, n, _ = build(os.path.join(P, "solucion.pdf"), os.path.join(out, "solucion"), solution=True)
     print(f"solucion: {n} reading pages in {len(sol)} files")
     try:
@@ -268,4 +276,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

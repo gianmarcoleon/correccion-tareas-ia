@@ -46,8 +46,11 @@ import sys
 import unicodedata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves tools/ off the path
 sys.path.append(site.getusersitepackages())
+import espacio
 import fitz  # PyMuPDF
+import tablas
 
 N = 6                    # words per sequence
 PROSE = 4                # a sequence counts only with at least this many words of 3+ letters
@@ -154,7 +157,9 @@ def ai_markers(pages):
 def main():
     args = sys.argv[1:]
     if not args or args[0] in ("-h", "--help"):
-        sys.exit(__doc__)
+        print(__doc__)
+        sys.exit(0 if args else 2)
+    espacio.check_options(args, values=("--out", "--con"))
     P = Path(args.pop(0))
     out = P / "correccion"
     extra = []
@@ -187,13 +192,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     rubric = json.loads((P / "rubrica.json").read_text(encoding="utf-8")) if (P / "rubrica.json").exists() else {}
     src = P / "anonimizadas"
-    groups = {}
-    if (src / "grupos.csv").exists():
-        with open(src / "grupos.csv", encoding="utf-8", newline="") as fh:
-            groups = {r["codigo"]: r["grupo"] for r in csv.DictReader(fh)}
+    groups = tablas.read_groups(str(P))
     seminars = tuple(rubric.get("seminarios") or ())
-    mine = sorted(p.stem for p in src.glob("G*.pdf"))
+    mine = sorted((p.stem for p in src.glob("G*.pdf")), key=tablas.code_order)
     if seminars:
+        lost = tablas.without_group(groups, mine, seminars)
+        if lost:
+            print("left out, no group (the rubric's seminarios need one): %s" % " ".join(lost))
         mine = [c for c in mine if groups.get(c, "").startswith(seminars)]
     corpus = {c: load_copy(src / f"{c}.pdf") for c in mine}
     for folder in extra:
@@ -302,4 +307,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    espacio.guard(main)

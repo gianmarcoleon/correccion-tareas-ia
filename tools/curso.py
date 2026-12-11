@@ -15,8 +15,13 @@ optional; a missing file, or a missing key, gives the default:
                                      matches it whole (case ignored), whether or not the ID is on
                                      the roster. null: no pattern; the roster's own ID numbers and
                                      e-mail addresses are still removed.
-      "moodle_zip_limit_mb": 500     Moodle's upload limit per file, in MB (decimal). moodle.py
+      "moodle_zip_limit_mb": 500,    Moodle's upload limit per file, in MB (decimal). moodle.py
                                      keeps each feedback ZIP 4% under it (480 MB for 500).
+      "moodle_decimal": null         the decimal separator of the grades moodle.py writes into the
+                                     worksheet: "," or ".". null: moodle.py reads it from the
+                                     worksheet itself (its grades and maximum grades, else the
+                                     language of its column titles: Spanish or Catalan ",",
+                                     English "."). A test upload of one group confirms it.
     }
 
 The tools run with "python -I", which leaves the script's own folder off sys.path, so each tool
@@ -33,7 +38,7 @@ import re
 import sys
 
 WORKSPACE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the folder that holds tools/
-DEFAULTS = {"course_name": None, "student_id_pattern": None, "moodle_zip_limit_mb": 500}
+DEFAULTS = {"course_name": None, "student_id_pattern": None, "moodle_zip_limit_mb": 500, "moodle_decimal": None}
 MARGIN = 0.96                       # 480 MB for Moodle's 500 MB: the margin the tools always kept
 
 # Spanish title (what the tools were tested with) -> English titles Moodle uses for the same column.
@@ -130,6 +135,8 @@ def load(ps, workspace=None):
     lim = cfg["moodle_zip_limit_mb"]
     if isinstance(lim, bool) or not isinstance(lim, (int, float)) or lim <= 0:
         sys.exit("curso.json: moodle_zip_limit_mb must be a positive number of MB")
+    if cfg["moodle_decimal"] not in (None, ",", "."):
+        sys.exit('curso.json: moodle_decimal must be "," or "." (in quotes), or null')
     return cfg
 
 
