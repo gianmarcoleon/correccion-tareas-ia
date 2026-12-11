@@ -224,8 +224,8 @@ def main():
     # graders' messages with the folder's path as Python sees it, without resolving links.
     P = os.path.join(os.path.realpath(os.path.dirname(P)), os.path.basename(P))
     flag = "--anonimizar" if route == "A" else "--sin-anonimizar"
-    moodle = "moodle.py" if os.path.exists(os.path.join(REPO, "tools", "moodle.py")) else "aula_global.py"
-    out_moodle = "moodle" if moodle == "moodle.py" else "aula_global"
+    moodle = "moodle.py"
+    out_moodle = "moodle"
 
     title("Build the test folder")
     build(P, route)
