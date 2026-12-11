@@ -1,0 +1,129 @@
+"""Where is the grading? Which copies are done, which need to run, which to run next.
+
+Usage, from PSn:
+  python -I tools/estado.py .                         status of correccion/pasada1
+  python -I tools/estado.py . --lote 10               also print the next wave of up to 10 codes
+  python -I tools/estado.py . --mover-invalidos       rename each invalid JSON to Gnn.json.invalido
+                                                      so a new grader can write that file again
+  python -I tools/estado.py . --reabrir G03 G07       set aside these JSONs (Gnn.json.previo) so the
+                                                      copies are pending again (e.g. the pilot copies
+                                                      after the rubric changed)
+  options: --dir <folder>   where the graders' JSON files are (default correccion/pasada1)
+           --incluir-obsoletas  the next wave also takes valid copies graded before the last
+                                change of rubrica.json, criterios.md or decisiones.md
+           --solo G01 G02 ...   only these codes
+
+Every copy is in one state:
+  valida       the JSON exists and passes the same checks as finish_grading.py
+  invalida     it exists but is broken or fails a check (the reason is printed)
+  pendiente    no JSON yet
+  obsoleta     valid, but older than the last change of the rubric, criteria or rulings
+It writes <correccion>/estado.json, so a new session can see where the last one stopped.
+Nothing here reads entregas/ or estudiantes/; it only opens anonimizadas/ and the JSON files.
+"""
+import csv
+import json
+import os
+import site
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.append(site.getusersitepackages())
+import fitz  # PyMuPDF
+from finish_grading import Rubric
+
+
+def rename(path, suffix):
+    dst = Path(str(path) + suffix)
+    k = 1
+    while dst.exists():
+        k += 1
+        dst = Path("%s%s%d" % (path, suffix, k))
+    os.replace(path, dst)
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help"):
+        sys.exit(__doc__)
+    P = Path(args.pop(0))
+    folder, lote, only, reopen = P / "correccion" / "pasada1", 0, [], []
+    flags = set()
+    while args:
+        a = args.pop(0)
+        if a == "--dir":
+            folder = Path(args.pop(0))
+        elif a == "--lote":
+            lote = int(args.pop(0))
+        elif a in ("--solo", "--reabrir"):
+            target = only if a == "--solo" else reopen
+            while args and not args[0].startswith("--"):
+                target.append(args.pop(0))
+        else:
+            flags.add(a)
+    rubric = Rubric(P / "rubrica.json")
+    src = P / "anonimizadas"
+    groups = {}
+    if (src / "grupos.csv").exists():
+        with open(src / "grupos.csv", encoding="utf-8", newline="") as fh:
+            groups = {r["codigo"]: r["grupo"] for r in csv.DictReader(fh)}
+    codes = sorted(p.stem for p in src.glob("G*.pdf"))
+    if rubric.seminars:
+        codes = [c for c in codes if groups.get(c, "").startswith(rubric.seminars)]
+    if only:
+        codes = [c for c in codes if c in only]
+    for c in reopen:
+        if (folder / f"{c}.json").exists():
+            rename(folder / f"{c}.json", ".previo")
+            print(f"{c}: set aside as {c}.json.previo")
+    ref = max([(P / n).stat().st_mtime for n in ("rubrica.json", "criterios.md") if (P / n).exists()] +
+              [p.stat().st_mtime for p in (P / "correccion").glob("decisiones*.md")] if (P / "correccion").exists()
+              else [(P / "rubrica.json").stat().st_mtime])
+    state = {"valida": [], "invalida": [], "pendiente": [], "obsoleta": []}
+    why = {}
+    for code in codes:
+        f = folder / f"{code}.json"
+        if not f.exists():
+            state["pendiente"].append(code)
+            continue
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            with fitz.open(src / f"{code}.pdf") as doc:
+                errs, _ = rubric.check(code, d, len(doc))
+        except Exception as e:
+            errs = ["unreadable: %s" % str(e)[:80]]
+        if errs:
+            state["invalida"].append(code)
+            why[code] = errs[0] + (" (+%d more)" % (len(errs) - 1) if len(errs) > 1 else "")
+        elif f.stat().st_mtime < ref:
+            state["obsoleta"].append(code)
+        else:
+            state["valida"].append(code)
+    if "--mover-invalidos" in flags:
+        for c in state["invalida"]:
+            if (folder / f"{c}.json").exists():
+                rename(folder / f"{c}.json", ".invalido")
+        print("set aside %d invalid files as .json.invalido: %s" % (len(state["invalida"]), " ".join(state["invalida"])))
+        state["pendiente"] = sorted(state["pendiente"] + state["invalida"])
+        state["invalida"] = []
+    print("%d copies in %s: %d valid, %d invalid, %d pending, %d outdated" % (
+        len(codes), folder, len(state["valida"]), len(state["invalida"]), len(state["pendiente"]), len(state["obsoleta"])))
+    for c in state["invalida"]:
+        print("  invalid %s: %s" % (c, why[c]))
+    if state["pendiente"]:
+        print("  pending: " + " ".join(state["pendiente"]))
+    if state["obsoleta"]:
+        print("  outdated (graded before the last change of rubric, criteria or rulings): " + " ".join(state["obsoleta"]))
+    nxt = state["pendiente"] + state["invalida"] + (state["obsoleta"] if "--incluir-obsoletas" in flags else [])
+    nxt = sorted(nxt)[:lote] if lote else []
+    out = {"fecha": time.strftime("%Y-%m-%d %H:%M"), "carpeta": str(folder), **state}
+    if (P / "correccion").exists():
+        (P / "correccion" / "estado.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    if lote:
+        print("NEXT WAVE (%d): %s" % (len(nxt), " ".join(nxt)))
+
+
+if __name__ == "__main__":
+    main()
