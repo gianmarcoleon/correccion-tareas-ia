@@ -3,22 +3,22 @@ Check the graders' files for one problem set, then write the annotated PDFs,
 notas.csv and a summary of points and flags. Any problem set: what is graded
 and how it adds up comes from the rubric file.
 
-    python finish_grading.py <PS folder> <rubric.json> [--out <folder>] [--check-only]
+    python ../../tools/finish_grading.py <task folder> <rubric.json> [--out <folder>] [--check-only]
                              [--check-rubric] [--parcial] [--similitud <similitud.json>]
     (the two folders/files come first, then the options)
 
-  <PS folder>    the problem set's folder, normally "." (run from inside it). Copies are
-                 read from <PS folder>/anonimizadas/ (and the code -> seminar group
+  <task folder>    the problem set's folder, normally "." (run from inside it). Copies are
+                 read from <task folder>/anonimizadas/ (and the code -> seminar group
                  table, grupos.csv).
   <rubric.json>  the problem set's rubric (see GRADING_GUIDE.md), normally rubrica.json.
   --out          where the graders' JSON files are and where the outputs go;
-                 default <PS folder>/correccion.
+                 default <task folder>/correccion.
   --check-only   validate the JSON files and stop.
   --parcial      work only on the copies that already have a JSON file (the pilot, or a
                  wave in progress), instead of reporting the others as MISSING.
   --check-rubric validate the rubric itself (values, failure codes, numeric specs,
                  comment style of the code texts) and stop. Run it before grading.
-  --similitud    similitud.json made by similitud.py; default <PS folder>/correccion/
+  --similitud    similitud.json made by similitud.py; default <task folder>/correccion/
                  similitud.json. Its scores fill the two suspicion columns and the
                  list of similar copies. A grader's own "sospechas" (older protocol)
                  is used only where the script has no entry for that copy.
@@ -26,12 +26,13 @@ and how it adds up comes from the rubric file.
 Comments. For a check whose rubric entry has "fallos" (a bank of failure codes) the
 grader writes only "fallo" (OK, a code of the bank, or OTRO) and, if it helps, a short
 "detalle". The comment students read is built here: the bank's text for the code plus
-the detail ("Correcto." / "Correct." for OK). Only OTRO, or a check with no bank, needs
+the detail ("Correcto." / "Correcte." / "Correct." for OK). Only OTRO, or a check with no bank, needs
 the grader's own "comentario". The score must be the one the bank gives that code.
 
 Writes into the output folder:
   <group>_comentado.pdf   each copy with the comments as sticky notes (author
-                          "Corrección"), named by seminar group (S101_G4). Each
+                          "Corrección", "Correcció" or "Feedback", by the rubric's
+                          comentarios.idioma), named by seminar group (S101_G4). Each
                           note sits beside the part it comments, found through the
                           rubric's "encabezado" and "apartados"; where they are
                           missing or not found, the page's notes are spaced evenly.
@@ -76,13 +77,49 @@ TOP_FIELDS = {"codigo", "checks", "posible_copia", "motivo_copia", "comentario_g
 # too closely, and work that may have been written entirely with AI. 0-3 confidence.
 SUSPICIONS = {"solucionario": "Solutions manual", "ia": "Written with AI"}
 SUSPICION_FIELDS = {"confianza", "donde", "indicios"}
-OK_TEXT = {"es": "Correcto.", "en": "Correct."}
+OK_TEXT = {"es": "Correcto.", "ca": "Correcte.", "en": "Correct."}
+# Every fixed text a student reads, in the three languages of comentarios.idioma.
+TEXTS = {
+    "es": {"author": "Corrección", "title": "Corrección de la %s", "counts": " (cuenta %s / %s)",
+           "earned": "Nota obtenida en la corrección: %s / %s",
+           "half": "Nota: %s / %s (la mitad de la nota obtenida)", "grade": "Nota: %s / %s",
+           "zero": "%s: 0 puntos. %s"},
+    "ca": {"author": "Correcció", "title": "Correcció de la %s", "counts": " (compta %s / %s)",
+           "earned": "Nota obtinguda a la correcció: %s / %s",
+           "half": "Nota: %s / %s (la meitat de la nota obtinguda)", "grade": "Nota: %s / %s",
+           "zero": "%s: 0 punts. %s"},
+    "en": {"author": "Feedback", "title": "Feedback on %s", "counts": " (counts %s / %s)",
+           "earned": "Grade earned: %s / %s",
+           "half": "Grade: %s / %s (half of the grade earned)", "grade": "Grade: %s / %s",
+           "zero": "%s: 0 points. %s"},
+}
+# The author of the notes, in every language: notas_a_originales.py copies the notes with any of them.
+AUTHORS = tuple(t["author"] for t in TEXTS.values())
+# comentarios.tratamiento: the address forms each language allows (accents optional); en has none.
+ADDRESS = {"es": ("ustedes", "vosotros", "tu", "usted"), "ca": ("vosaltres", "vostes", "tu", "voste"), "en": ()}
 RESERVED = ("OK", "OTRO")        # failure codes every check accepts besides its own bank
 
 VOSOTROS = re.compile(r"\b(?:hab[eé]is|pod[eé]is|ten[eé]is|sab[eé]is|deb[eé]is|vuestr[oa]s?|vosotr[oa]s|\w+[aá]steis)\b",
                       re.IGNORECASE)
-ALWAYS_FORBIDDEN = [r"\bIA\b", r"inteligencia artificial", r"\bClaude\b", r"\bChatGPT\b", r"solucionario"]
-ALWAYS_FORBIDDEN_EN = [r"\bAI\b", r"artificial intelligence", r"\bClaude\b", r"\bChatGPT\b", r"solutions? manual"]
+# Catalan "vosaltres" forms, which a text addressed as "vostès" must not use: the pronoun and the
+# possessive, the most common verbs, and the second person plural endings of the imperfect and the
+# future; plus the imperative/present in -eu, except the words that only look like one.
+VOSALTRES = re.compile(r"\b(?:vosaltres|vostr[ea]s?|vostres|heu|teniu|podeu|sabeu|feu|voleu|sou|aneu|digueu|"
+                       r"\w+(?:àveu|íeu|àreu|éreu|areu|ereu|ireu)|\w{3,}eu)\b", re.IGNORECASE)
+NOT_VOSALTRES = {"preu", "preus", "museu", "europeu", "trofeu", "arreu", "jueu", "liceu", "ateneu", "hebreu",
+                 "plebeu", "apogeu", "fariseu", "corifeu", "mausoleu", "perigeu", "himeneu", "romeu"}
+ALWAYS_FORBIDDEN = {
+    "es": [r"\bIA\b", r"inteligencia artificial", r"\bClaude\b", r"\bChatGPT\b", r"solucionario"],
+    "ca": [r"\bIA\b", r"intel[·.\-]?l?ig[eè]ncia artificial", r"\bClaude\b", r"\bChatGPT\b", r"solucionari"],
+    "en": [r"\bAI\b", r"artificial intelligence", r"\bClaude\b", r"\bChatGPT\b", r"solutions? manual"],
+}
+
+
+def plain(word):
+    """'Vostès' -> 'vostes', 'tú' -> 'tu': address forms compared without accents or capitals."""
+    import unicodedata
+    return "".join(ch for ch in unicodedata.normalize("NFD", str(word or "").strip().lower())
+                   if unicodedata.category(ch) != "Mn")
 
 
 def fmt(x):
@@ -101,10 +138,12 @@ class Rubric:
         self.seminars = tuple(r.get("seminarios") or ())
         com = r.get("comentarios", {})
         # Comments follow the TA's own style; a rubric may still ask for these checks.
-        self.register = com.get("tratamiento")
-        self.lang = com.get("idioma", "es")      # language of the comments students read: "es" or "en"
+        self.register_raw = com.get("tratamiento")
+        self.register = plain(self.register_raw) or None
+        self.lang = com.get("idioma", "es")      # language of the comments students read: "es", "ca" or "en"
+        self.text = TEXTS.get(self.lang, TEXTS["es"])
         self.forbidden = [re.escape(w) for w in com.get("prohibido", [])] + \
-            (ALWAYS_FORBIDDEN if self.lang == "es" else ALWAYS_FORBIDDEN_EN)
+            ALWAYS_FORBIDDEN.get(self.lang, ALWAYS_FORBIDDEN["es"])
         self.blocks = r["bloques"]
         self.copy = r.get("copia")
         self.checks = [c for b in self.blocks for c in b["checks"]]
@@ -153,9 +192,12 @@ class Rubric:
         out = []
         if self.lang == "es" and self.register == "ustedes":
             out += ["vosotros form: '%s'" % m.group(0) for m in VOSOTROS.finditer(text)]
+        if self.lang == "ca" and self.register == "vostes":
+            out += ["vosaltres form: '%s'" % m.group(0) for m in VOSALTRES.finditer(text)
+                    if m.group(0).lower() not in NOT_VOSALTRES]
         out += ["forbidden mention: '%s'" % m.group(0)
                 for p in self.forbidden for m in re.finditer(p, text, re.IGNORECASE)]
-        if self.lang == "es":
+        if self.lang in ("es", "ca"):
             out += ["decimal point: '%s'" % m.group(0) for m in re.finditer(r"\d\.\d(?!\d{2})", text)]
             out += ["€ before the number: '%s'" % m.group(0) for m in re.finditer(r"€\s?\d", text)]
         return out
@@ -190,8 +232,11 @@ class Rubric:
     def problems(self):
         """Checks of the rubric itself: (errors, warnings)."""
         errs, warns, seen = [], [], set()
-        if self.lang not in OK_TEXT:
-            errs.append("comentarios.idioma %r is not 'es' or 'en'" % self.lang)
+        if self.lang not in TEXTS:
+            errs.append("comentarios.idioma %r is not 'es' (castellano), 'ca' (català) or 'en' (English)" % self.lang)
+        elif self.register and self.register not in ADDRESS[self.lang] and not (self.lang == "en" and self.register == "you"):
+            errs.append("comentarios.tratamiento %r is not one of %s for idioma %r" % (
+                self.register_raw, ", ".join(ADDRESS[self.lang]) or "(none: leave it out)", self.lang))
         for c in self.checks:
             cid, v, bank = c["id"], c.get("valores") or [], c.get("fallos")
             if cid in seen:
@@ -302,20 +347,21 @@ class Rubric:
 
     def summary_note(self, d, group, half=None, extra=()):
         raw, final, _ = self.totals(d)
-        lines = ["Corrección de la %s%s" % (self.title, " · " + group if group else ""), ""]
+        T = self.text
+        lines = [T["title"] % self.title + (" · " + group if group else ""), ""]
         for b in self.blocks:
             top = sum(c["max"] for c in b["checks"])
             w = b.get("peso", 1)
             line = "%s: %s / %s" % (b["nombre"], fmt(raw[b["id"]]), fmt(top))
             if w != 1:
-                line += " (cuenta %s / %s)" % (fmt(w * raw[b["id"]]), fmt(w * top))
+                line += T["counts"] % (fmt(w * raw[b["id"]]), fmt(w * top))
             lines.append(line)
         if half is not None:
-            lines += ["", "Nota obtenida en la corrección: %s / %s" % (fmt(final), fmt(self.max_grade)),
-                      "Nota: %s / %s (la mitad de la nota obtenida)" % (fmt(final / 2), fmt(self.max_grade)),
+            lines += ["", T["earned"] % (fmt(final), fmt(self.max_grade)),
+                      T["half"] % (fmt(final / 2), fmt(self.max_grade)),
                       "", half]
         else:
-            lines += ["", "Nota: %s / %s" % (fmt(final), fmt(self.max_grade))]
+            lines += ["", T["grade"] % (fmt(final), fmt(self.max_grade))]
         for x in extra:
             lines += ["", x]
         lines += ["", d["comentario_general"]]
@@ -359,7 +405,7 @@ def annotate(src, dst, rubric, d, group, half=None, extra=()):
 
     def add(page, y, text, icon="Comment"):
         a = page.add_text_annot(fitz.Point(page.rect.x1 - 30, y), text, icon=icon)
-        a.set_info(title="Corrección")
+        a.set_info(title=rubric.text["author"])
         a.update()
 
     by_page = collections.defaultdict(list)
@@ -565,7 +611,7 @@ def main():
                     if spec.get("fallos"):
                         c["fallo"] = "OTRO"
                     c["comentario"] = msg
-                extra.append("%s: 0 puntos. %s" % (next((b["nombre"] for b in rubric.blocks if b["id"] == blk), blk), msg))
+                extra.append(rubric.text["zero"] % (next((b["nombre"] for b in rubric.blocks if b["id"] == blk), blk), msg))
         if g in notices:
             extra.append(notices[g])
         annotate(src / ("%s.pdf" % code), out / name, rubric, d, g, half, extra)

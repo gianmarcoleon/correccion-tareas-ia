@@ -1,9 +1,9 @@
 """Reading files for the graders: each submission in a few PDFs of at most 10 pages.
 
-Usage, from PSn:
-  python -I tools/lectura.py . lectura                  every copy in anonimizadas/
-  python -I tools/lectura.py . lectura G01 G02 ...      only these
-  python -I tools/lectura.py . lectura2 --paginas G12:3,5 G05:7 ...   (second pass;
+Usage, from the task folder (tareas/<name>):
+  python -I ../../tools/lectura.py . lectura                  every copy in anonimizadas/
+  python -I ../../tools/lectura.py . lectura G01 G02 ...      only these
+  python -I ../../tools/lectura.py . lectura2 --paginas G12:3,5 G05:7 ...   (second pass;
                                                         segunda_pasada.py runs this)
 
 For each code it reads anonimizadas/<Gnn>.pdf and writes, in <out>/<Gnn>/:

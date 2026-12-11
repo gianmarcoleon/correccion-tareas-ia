@@ -2,11 +2,11 @@
 Copy the grading notes onto the students' original submissions, at exactly the same
 page and position, without anyone reading the originals.
 
-    python -I tools/notas_a_originales.py <PS folder>
+    python -I ../../tools/notas_a_originales.py <task folder>
 
-Reads <PS folder>/correccion/*_comentado.pdf (the coded copies, anonymized or not, with the notes) and,
+Reads <task folder>/correccion/*_comentado.pdf (the coded copies, anonymized or not, with the notes) and,
 through entregas/clave_grupos.csv, the matching original in entregas/. Writes
-<PS folder>/final/<group>_comentado.pdf: the original with the same notes.
+<task folder>/final/<group>_comentado.pdf: the original with the same notes.
 
 entregas/ and final/ contain students' names. Like anonymize_submissions.py, this script
 prints nothing from them: only codes, groups and counts, also when something fails.
@@ -23,6 +23,9 @@ import unicodedata
 sys.path.append(site.getusersitepackages())   # -I hides it; PyMuPDF often lives there
 sys.stdout.reconfigure(encoding="utf-8")
 import fitz  # PyMuPDF
+
+# the notes' author as finish_grading.py writes it, in es, ca and en (its TEXTS[...]["author"])
+AUTHORS = ("Corrección", "Correcció", "Feedback")
 
 fitz.TOOLS.mupdf_display_errors(False)   # MuPDF messages could quote a file's contents
 
@@ -136,10 +139,10 @@ def main():
             n = 0
             for pno, page in enumerate(notes):
                 for a in page.annots(types=[fitz.PDF_ANNOT_TEXT]):
-                    if a.info.get("title") != "Corrección":
+                    if a.info.get("title") not in AUTHORS:
                         continue
                     new = orig[pno].add_text_annot(a.rect.tl, a.info["content"], icon=a.info.get("name") or "Comment")
-                    new.set_info(title="Corrección")
+                    new.set_info(title=a.info.get("title"))
                     new.update()
                     n += 1
             orig.save(os.path.join(out, name), garbage=0, deflate=True)

@@ -1,4 +1,6 @@
-# Private folders of a problem-set folder: never commit them.
+# The tasks: every assignment's folder, with the students' work. Never commit them.
+/tareas/
+# Private folders and course material, if someone works at the root by mistake: never commit them.
 /entregas/
 /estudiantes/
 /final/
@@ -6,7 +8,6 @@
 /lectura/
 /lectura2/
 /correccion/
-# Course material of a real problem set (the example in ejemplo/ is invented and tracked)
 /enunciado.pdf
 /solucion.pdf
 /solucion_anterior.pdf

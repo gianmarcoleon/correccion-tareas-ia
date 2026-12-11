@@ -1,26 +1,32 @@
 """Try the whole procedure on the invented example, end to end, without any AI grader.
 
-    python ejemplo/probar.py [<test folder>] [--ruta A|B] [--segunda-pasada | --solo-preparar]
+    python ejemplo/probar.py [<test workspace>] [--ruta A|B] [--solo] [--segunda-pasada | --solo-preparar]
 
-  <test folder>     where to build the problem set's folder (default: /tmp/correccion-ejemplo on a
-                    Mac or Linux, %TEMP%\\correccion-ejemplo on Windows). It is deleted and built
-                    again on every run, but only if it is empty or was made by this script.
+  <test workspace>  where to build a test workspace (default: /tmp/correccion-ejemplo on a Mac or
+                    Linux, %TEMP%\\correccion-ejemplo on Windows). It is deleted and built again on
+                    every run, but only if it is empty or was made by this script. The example is
+                    its task folder, tareas/ejemplo/.
   --ruta A          anonymized route (names removed; Tesseract is used if installed). Default.
   --ruta B          direct route (copies coded, not redacted).
+  --solo            one person grades alone: no correccion/tas.csv, and every revision_ta.py command
+                    runs without --ta. Default: two TAs (Ana for S101, Teo for S102), a table each.
   --segunda-pasada  run the second pass (segunda_pasada.py preparar / comprobar, with simulated
                     second-pass files) instead of skipping it (segunda_pasada.py saltar).
   --solo-preparar   stop once the copies are coded and the reading files made (no simulated grades,
-                    no rulings): the folder is then ready to try the real AI graders on it.
+                    no rulings): the workspace is then ready to try the real AI graders on it.
 
 The tools run with the interpreter in the PYTHON environment variable, by default the Python
 running this script. It needs PyMuPDF.
 
-What it does: it copies the template (tools/, .claude/, the rule files, curso.json) and the example's
-files into the test folder, where the guide puts them, then runs every step of GRADING_GUIDE.md in
-order, printing each one. The graders' work is SIMULATED: instead of starting sonnet_grader, it copies
-the hand-written files in ejemplo/respuestas_simuladas/ to correccion/pasada1/, and writes a simulated
-session log so that comprobar_omisiones.py can check them. The TA's answers in the review tables are
-simulated too ("ok" everywhere). It stops at the first step that fails.
+What it does: it builds a workspace as the user has it (tools/, .claude/, the rule files and
+guides, plantillas/, curso.json, copied from the repository), creates the task with
+"python -I tools/nueva_tarea.py ejemplo" from the workspace, puts the example's files into
+tareas/ejemplo/ where the guide puts them, and runs every step of GRADING_GUIDE.md in order from
+inside that task folder ("python -I ../../tools/<tool>.py ."), printing each one. The graders'
+work is SIMULATED: instead of starting sonnet_grader, it copies the hand-written files in
+ejemplo/respuestas_simuladas/ to correccion/pasada1/, and writes a simulated session log so that
+comprobar_omisiones.py can check them. The TA's answers in the review tables are simulated too
+("ok" everywhere). It stops at the first step that fails.
 
 Everything in the example is invented: no real student, course or institution.
 """
@@ -65,8 +71,11 @@ def title(text):
 
 
 def run(P, text, args, isolated=True, ok_codes=(0,), must_not=None):
-    """Run one tool from inside the test folder; stop on failure."""
+    """Run one tool from inside the folder P; stop on failure. Inside a task folder (tareas/<name>/)
+    a tool named tools/x.py runs as ../../tools/x.py, as the guide says."""
     title(text)
+    if args and args[0].startswith("tools/") and os.path.basename(os.path.dirname(P)) == "tareas":
+        args = ["../../" + args[0]] + list(args[1:])
     cmd = [PY] + (["-I"] if isolated else []) + args
     shown = " ".join(('"%s"' % a) if " " in a else a for a in cmd[1:])
     print("$ python %s\n" % shown, flush=True)
@@ -166,42 +175,47 @@ def place_simulated(P, dest_rel):
         print("%s (%s) -> %s/%s.json" % (os.path.basename(f), group, dest_rel, code))
 
 
-def build(P, route):
-    if os.path.exists(P):
-        if os.listdir(P) and not os.path.exists(os.path.join(P, MARK)):
-            sys.exit("%s exists and was not made by this script: give another test folder." % P)
-        shutil.rmtree(P)
-    os.makedirs(P)
-    open(os.path.join(P, MARK), "w").close()
+def build(W, route, alone):
+    """The test workspace W, as the user has it, with the example as its task tareas/ejemplo/.
+    Returns the task folder."""
+    if os.path.exists(W):
+        if os.listdir(W) and not os.path.exists(os.path.join(W, MARK)):
+            sys.exit("%s exists and was not made by this script: give another test folder." % W)
+        shutil.rmtree(W)
+    os.makedirs(W)
+    open(os.path.join(W, MARK), "w").close()
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "settings.local.json")
-    shutil.copytree(os.path.join(REPO, "tools"), os.path.join(P, "tools"), ignore=ignore)
-    shutil.copytree(os.path.join(REPO, ".claude"), os.path.join(P, ".claude"), ignore=ignore)
-    # the template's own files: every .md at the top (the example's politicas.md replaces the template's
-    # below) and curso.json
+    for d in ("tools", ".claude", "plantillas"):
+        shutil.copytree(os.path.join(REPO, d), os.path.join(W, d), ignore=ignore)
+    # the workspace's own files: every .md at the top (the rule files and the guides) and curso.json
     for f in sorted(glob.glob(os.path.join(REPO, "*.md"))) + [os.path.join(REPO, "curso.json")]:
         if os.path.isfile(f):
-            shutil.copy2(f, P)
-    for f in EXAMPLE_FILES:
-        shutil.copy2(os.path.join(HERE, f), P)
-    # the example's course settings, over the template's defaults
-    cfg = {}
-    if os.path.exists(os.path.join(P, "curso.json")):
-        cfg = json.load(open(os.path.join(P, "curso.json"), encoding="utf-8"))
-    cfg.update(json.load(open(os.path.join(HERE, "curso.json"), encoding="utf-8")))
-    with open(os.path.join(P, "curso.json"), "w", encoding="utf-8") as fh:
-        json.dump(cfg, fh, ensure_ascii=False, indent=2)
-    for sub, names in (("estudiantes", ["roster.csv", "hoja_calificaciones.csv"]),
-                       ("correccion", ["tas.csv", "tardias.csv"])):
-        os.makedirs(os.path.join(P, sub), exist_ok=True)
-        for f in names:
-            shutil.copy2(os.path.join(HERE, sub, f), os.path.join(P, sub, f))
-    print("test folder %s (route %s) built from the template and ejemplo/" % (P, route))
+            shutil.copy2(f, W)
+    print("test workspace %s (route %s, %s) built from the repository" % (
+        W, route, "one person grading alone" if alone else "two TAs"))
     print("Python for the tools: %s" % PY)
     tess = shutil.which("tesseract")
     office = shutil.which("soffice") or shutil.which("libreoffice") or \
         (os.path.exists("/Applications/LibreOffice.app") and "/Applications/LibreOffice.app")
     print("Tesseract: %s; LibreOffice: %s (needed only for .docx submissions; the example has none)"
           % (tess or "not found (route A then cannot read names inside images)", office or "not found"))
+    run(W, "Create the task, from the workspace", ["tools/nueva_tarea.py", "ejemplo"])
+    run(W, "Creating it again is refused", ["tools/nueva_tarea.py", "ejemplo"], ok_codes=(1,))
+    P = os.path.join(W, "tareas", "ejemplo")
+    run(P, "Step 0 on the new, empty task: everything still MISSING", ["tools/arranque.py", "."])
+    title("The user puts the example's files into tareas/ejemplo/")
+    # the example's politicas.md (filled in) replaces the template's copy; its curso.json is the task's own
+    for f in EXAMPLE_FILES + ["curso.json"]:
+        shutil.copy2(os.path.join(HERE, f), P)
+    for sub, names in (("estudiantes", ["roster.csv", "hoja_calificaciones.csv"]),
+                       ("correccion", ["tardias.csv"] + ([] if alone else ["tas.csv"]))):
+        os.makedirs(os.path.join(P, sub), exist_ok=True)
+        for f in names:
+            shutil.copy2(os.path.join(HERE, sub, f), os.path.join(P, sub, f))
+    print("copied: %s, and the class list, the worksheet and correccion/%s" % (
+        ", ".join(EXAMPLE_FILES + ["curso.json"]), "tardias.csv" if alone else "tardias.csv and tas.csv"))
+    run(W, "The tasks in the workspace", ["tools/nueva_tarea.py", "--lista"])
+    return P
 
 
 def main():
@@ -216,21 +230,25 @@ def main():
             sys.exit("--ruta A (anonymized) or --ruta B (direct)")
     second = "--segunda-pasada" in args
     only_prepare = "--solo-preparar" in args
+    alone = "--solo" in args
     pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] != "--ruta")]
-    P = os.path.abspath(pos[0] if pos else os.path.join("/tmp" if os.name != "nt" else tempfile.gettempdir(),
+    W = os.path.abspath(pos[0] if pos else os.path.join("/tmp" if os.name != "nt" else tempfile.gettempdir(),
                                                          "correccion-ejemplo"))
     # The real path (/tmp is /private/tmp on a Mac): comprobar_omisiones.py compares the <OUT> of the
     # graders' messages with the folder's path as Python sees it, without resolving links.
-    P = os.path.join(os.path.realpath(os.path.dirname(P)), os.path.basename(P))
+    W = os.path.join(os.path.realpath(os.path.dirname(W)), os.path.basename(W))
     flag = "--anonimizar" if route == "A" else "--sin-anonimizar"
     moodle = "moodle.py"
     out_moodle = "moodle"
 
-    title("Build the test folder")
-    build(P, route)
+    title("Build the test workspace")
+    P = build(W, route, alone)
 
     # ---- step 0
-    run(P, "Step 0: start-up check", ["tools/arranque.py", "."])
+    run(P, "Step 0: start-up check, with the files in place", ["tools/arranque.py", "."])
+    run(W, "Step 0: the start-up check refuses a folder that is not a task folder", ["tools/arranque.py", "."],
+        ok_codes=(1,))
+    run(P, "Step 0: the course settings in force (the task's own curso.json)", ["tools/curso.py", "."])
     # ---- steps 1 and 2
     run(P, "Step 1: what the Moodle download would bring in (dry run)",
         ["tools/anonymize_submissions.py", ".", "--from", os.path.join(HERE, "descarga_moodle"), "--dry-run", "--explain"])
@@ -253,8 +271,8 @@ def main():
     if only_prepare:
         print("\n" + "=" * 100)
         print("READY FOR REAL GRADERS: %s has the coded copies, the rubric and the reading files, and no "
-              "grades or rulings yet. Open that folder in Claude Code and ask it to follow GRADING_GUIDE.md "
-              "from the pilot (step 4)." % P)
+              "grades or rulings yet. Open the workspace %s in Claude Code and ask it to continue the task "
+              "ejemplo from the pilot (step 4)." % (P, W))
         return
     note("the pilot's rulings, approved by the TA (correccion/decisiones.md)")
     shutil.copy2(os.path.join(SIM, "decisiones.md"), os.path.join(P, "correccion", "decisiones.md"))
@@ -295,25 +313,45 @@ def main():
     note("the session's proposal on copying and AI (correccion/propuestas_copia.csv)")
     shutil.copy2(os.path.join(SIM, "propuestas_copia.csv"), os.path.join(P, "correccion", "propuestas_copia.csv"))
     print("correccion/propuestas_copia.csv written")
-    run(P, "Step 7: copying and AI, the table for the TA of S102", ["tools/revision_ta.py", "copias", ".", "--ta", "Teo"])
-    note("the TA confirms both proposals (confirmar = ok) and writes the message for the COPIA")
-    copias = os.path.join("correccion", "revision", "copias_teo.csv")
-    fill_table(P, copias, "mensaje", COPY_MESSAGE, only_blank=True)
-    fill_table(P, copias, "confirmar", "ok")
-    run(P, "Step 7: apply the TA's confirmation",
-        ["tools/revision_ta.py", "aplicar-copias", ".", "correccion/revision/copias_teo.csv", "--ta", "Teo"])
-    # ---- step 7: flags, by cases then copy by copy
-    for ta in ("Ana", "Teo"):
-        run(P, "Step 7: the flags of %s's seminars, by cases" % ta, ["tools/revision_ta.py", "casos", ".", "--ta", ta])
-        note("%s accepts the graders' proposal in every case (decision = ok)" % ta)
+    if alone:
+        # one person grades: no tas.csv, every command without --ta
+        run(P, "Step 7: --ta without correccion/tas.csv is refused with a clear message",
+            ["tools/revision_ta.py", "copias", ".", "--ta", "Teo"], ok_codes=(1,), must_not=r"failed:")
+        run(P, "Step 7: copying and AI, the table (grading alone: no --ta)", ["tools/revision_ta.py", "copias", "."])
+        note("the user confirms both proposals (confirmar = ok) and writes the message for the COPIA")
+        copias = os.path.join("correccion", "revision", "copias.csv")
+        fill_table(P, copias, "mensaje", COPY_MESSAGE, only_blank=True)
+        fill_table(P, copias, "confirmar", "ok")
+        run(P, "Step 7: apply the confirmation", ["tools/revision_ta.py", "aplicar-copias", ".", copias])
+        run(P, "Step 7: the flags, by cases (no --ta)", ["tools/revision_ta.py", "casos", "."])
+        note("the user accepts the graders' proposal in every case (decision = ok)")
         if fill_table(P, os.path.join("correccion", "revision", "casos.csv"), "decision", "ok"):
-            run(P, "Step 7: apply %s's cases" % ta,
-                ["tools/revision_ta.py", "aplicar-casos", ".", "correccion/revision/casos.csv", "--ta", ta])
-        run(P, "Step 7: what is left for %s, copy by copy" % ta, ["tools/revision_ta.py", "exportar", ".", "--ta", ta])
-        table = os.path.join("correccion", "revision", ta.lower() + ".csv")
-        note("%s keeps the graders' scores (decision = ok)" % ta)
+            run(P, "Step 7: apply the cases", ["tools/revision_ta.py", "aplicar-casos", ".", "correccion/revision/casos.csv"])
+        run(P, "Step 7: what is left, copy by copy (no --ta)", ["tools/revision_ta.py", "exportar", "."])
+        table = os.path.join("correccion", "revision", "todos.csv")
+        note("the user keeps the graders' scores (decision = ok)")
         if fill_table(P, table, "decision", "ok"):
-            run(P, "Step 7: apply %s's table" % ta, ["tools/revision_ta.py", "aplicar", ".", table, "--ta", ta])
+            run(P, "Step 7: apply the table", ["tools/revision_ta.py", "aplicar", ".", table])
+    else:
+        run(P, "Step 7: copying and AI, the table for the TA of S102", ["tools/revision_ta.py", "copias", ".", "--ta", "Teo"])
+        note("the TA confirms both proposals (confirmar = ok) and writes the message for the COPIA")
+        copias = os.path.join("correccion", "revision", "copias_teo.csv")
+        fill_table(P, copias, "mensaje", COPY_MESSAGE, only_blank=True)
+        fill_table(P, copias, "confirmar", "ok")
+        run(P, "Step 7: apply the TA's confirmation",
+            ["tools/revision_ta.py", "aplicar-copias", ".", "correccion/revision/copias_teo.csv", "--ta", "Teo"])
+        # ---- step 7: flags, by cases then copy by copy
+        for ta in ("Ana", "Teo"):
+            run(P, "Step 7: the flags of %s's seminars, by cases" % ta, ["tools/revision_ta.py", "casos", ".", "--ta", ta])
+            note("%s accepts the graders' proposal in every case (decision = ok)" % ta)
+            if fill_table(P, os.path.join("correccion", "revision", "casos.csv"), "decision", "ok"):
+                run(P, "Step 7: apply %s's cases" % ta,
+                    ["tools/revision_ta.py", "aplicar-casos", ".", "correccion/revision/casos.csv", "--ta", ta])
+            run(P, "Step 7: what is left for %s, copy by copy" % ta, ["tools/revision_ta.py", "exportar", ".", "--ta", ta])
+            table = os.path.join("correccion", "revision", ta.lower() + ".csv")
+            note("%s keeps the graders' scores (decision = ok)" % ta)
+            if fill_table(P, table, "decision", "ok"):
+                run(P, "Step 7: apply %s's table" % ta, ["tools/revision_ta.py", "aplicar", ".", table, "--ta", ta])
     run(P, "Step 7: what is still open", ["tools/revision_ta.py", "estado", "."])
     run(P, "Step 7: final grades and annotated copies",
         ["tools/finish_grading.py", ".", "rubrica.json", "--out", "correccion"], isolated=False)
@@ -325,8 +363,9 @@ def main():
         ["tools/" + moodle, ".", "--grupos", "grupos_moodle.txt", "--prueba", "S101 G1", "--write"])
     out = run(P, "Step 8: the check before the upload", ["tools/comprobar_final.py", "."], must_not=r"NOT READY")
     print("\n" + "=" * 100)
-    print("DONE: every step ran (route %s, %s). The test folder is %s" % (
-        route, "with a second pass" if second else "second pass skipped", P))
+    print("DONE: every step ran (route %s, %s, %s). The task folder is %s" % (
+        route, "with a second pass" if second else "second pass skipped",
+        "one person grading alone" if alone else "two TAs", P))
     print("Look at correccion/resumen.md, correccion/notas.csv and correccion/*_comentado.pdf there;")
     print("final/%s/ holds what would be uploaded to Moodle (invented names only)." % out_moodle)
 

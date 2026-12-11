@@ -2,8 +2,8 @@ r"""
 Moodle integration: prepare the grades and the commented PDFs for upload to a Moodle
 assignment, matching students by their seminar group, without anyone reading their names.
 
-    python -I tools/moodle.py <PS folder> --grupos grupos_moodle.txt [--write]
-    python -I tools/moodle.py <PS folder> --individual [--write]
+    python -I ../../tools/moodle.py <task folder> --grupos grupos_moodle.txt [--write]
+    python -I ../../tools/moodle.py <task folder> --individual [--write]
     options: --prueba "S101 G1"   the group for the test ZIP (default: the first graded one)
              --escalar            the assignment's maximum grade is not the rubric's (say 100 against
                                   10): write the grades on the assignment's scale. Without it a

@@ -1,24 +1,24 @@
 """
-Turn group labels written as letters ("701A", "12345-Seminar 701, 701A") into the labels every
-other tool uses ("S701 G1"), in the grading worksheet and in the class list.
+Turn group labels written as letters ("101A", "12345-Seminar 101, 101A") into the labels every
+other tool uses ("S101 G1"), in the grading worksheet and in the class list.
 
-    python -I tools/hoja_grupos.py <PS folder> [--mapa letras.csv] [--write]
+    python -I ../../tools/hoja_grupos.py <task folder> [--mapa letras.csv] [--write]
 
 Some courses name their groups with a letter instead of a number: the Grupo (Group) column of
-Moodle's grading worksheet says 701A, 701B… and the class list says "12345-Seminar 701, 701A".
-Every tool here expects "S701 G1". With no option the script applies the rule A = G1, B = G2,
+Moodle's grading worksheet says 101A, 101B… and the class list says "12345-Seminar 101, 101A".
+Every tool here expects "S101 G1". With no option the script applies the rule A = G1, B = G2,
 C = G3… inside each seminar. That rule is an assumption: confirm it with the professor before you
 use it (the guide's start-up message asks for it). If the course numbers its groups another way,
 give the real mapping in a file:
 
-    --mapa letras.csv    columns: letra (701A), grupo (S701 G3). Letters not listed use the rule.
+    --mapa letras.csv    columns: letra (101A), grupo (S101 G3). Letters not listed use the rule.
 
 Reads estudiantes/hoja_calificaciones.csv and estudiantes/roster.csv. Without --write it prints
 the mapping it would apply, one line per group, and changes nothing. With --write it keeps the
 originals (hoja_calificaciones_original_letras.csv; roster.csv gets a column Grupos_original, or Groups_original),
 rewrites only the Grupo field of each worksheet row, and leaves every other byte as it was.
 Rows that say "No perteneces a ningún grupo…" ("Not a member of any group…") and labels already in
-the form S701 G1 stay as they are. Moodle's column titles are read in Spanish or English
+the form S101 G1 stay as they are. Moodle's column titles are read in Spanish or English
 (tools/curso.py); tested only in Spanish.
 
 It prints only group labels and counts, never names or ids, also when something fails.

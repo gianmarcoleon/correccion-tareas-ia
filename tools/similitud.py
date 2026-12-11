@@ -1,13 +1,13 @@
 """Signals of copying and of AI use, measured by a script instead of by the graders.
 
-Usage, from PSn:
-  python -I tools/similitud.py .
-  python -I tools/similitud.py . --con "../PSn <professor>" [--con ...]
+Usage, from the task folder (tareas/<name>):
+  python -I ../../tools/similitud.py .
+  python -I ../../tools/similitud.py . --con "../<other task>" [--con ...]
   options: --out <folder>    default correccion
-           --con <PS folder> optional, only when the TA asks: also compare against the
-                             copies of another professor's folder of THIS problem set,
-                             next to this one (any number of times): students share work
-                             across groups. A folder that is not a sibling of this one,
+           --con <task folder> optional, only when the user asks: also compare against the
+                             copies of another task folder of THIS same assignment, next
+                             to this one in tareas/ (e.g. other seminars graded apart;
+                             any number of times): students share work across groups. A folder that is not a sibling of this one,
                              or has no anonimizadas/, or whose enunciado.pdf is another problem set's, is refused. Nothing else outside
                              this folder is ever read.
 
@@ -170,8 +170,8 @@ def main():
     for folder in extra:
         there = folder.resolve()
         if there == here or there.parent != here.parent:
-            sys.exit("--con %s: give another professor's folder of this same problem set, next to "
-                     "this one (\"../PSn <professor>\"). Folders of other problem sets are not compared."
+            sys.exit("--con %s: give another task folder of this same assignment, next to "
+                     "this one in tareas/ (\"../<other task>\"). Folders of other assignments are not compared."
                      % folder)
         if not (there / "anonimizadas").is_dir():
             sys.exit("--con %s: it has no anonimizadas/ yet (its copies are not coded)." % folder)

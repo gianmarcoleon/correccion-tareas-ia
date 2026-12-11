@@ -4,7 +4,7 @@ them, without a model ever reading the names. Anonymizing is optional: with
 --sin-anonimizar the script only gives each submission a code and finds its seminar
 group, and the copies keep their content (names included).
 
-    python -I anonymize_submissions.py <PS folder> (--anonimizar | --sin-anonimizar)
+    python -I ../../tools/anonymize_submissions.py <task folder> (--anonimizar | --sin-anonimizar)
                                        [--again | --all]
                                        [--from <folder> [--dry-run]] [--sin-ocr] [roster.csv]
 
@@ -21,8 +21,8 @@ group, and the copies keep their content (names included).
                 empty folder stops and asks. To switch route in a folder with copies,
                 run with --again (all copies redone, same codes) or --all.
 
-  <PS folder>   the problem set's folder, normally "." (run from inside it). Submissions
-                are read from <PS folder>/entregas/ (PDF or .docx, converted to PDF
+  <task folder>   the problem set's folder, normally "." (run from inside it). Submissions
+                are read from <task folder>/entregas/ (PDF or .docx, converted to PDF
                 locally: Word on Windows, LibreOffice or Word on a Mac).
   (no flag)     files that already have a code keep it and their copy is left
                 untouched; only new submissions are processed, with the next
@@ -44,23 +44,23 @@ group, and the copies keep their content (names included).
                 Apellido(s), Número de ID, Grupos; or, from Moodle in English, First
                 name, Last name or Surname, ID number, Groups: accepted as aliases,
                 not tested on a real course). Default:
-                <PS folder>/estudiantes/roster.csv. Nothing outside the folder is
+                <task folder>/estudiantes/roster.csv. Nothing outside the folder is
                 read unless you name the file here.
                 With a Grupos column, each copy's seminar group ('S101 G5')
                 is found and written to anonimizadas/grupos.csv.
 
 Writes (all gitignored):
-  <PS folder>/anonimizadas/G01.pdf ...   the copies to grade, names removed (with
+  <task folder>/anonimizadas/G01.pdf ...   the copies to grade, names removed (with
                                          --sin-anonimizar: coded, names kept).
                                          The only student material an AI
                                          agent may read.
-  <PS folder>/anonimizadas/modo.json     which route this folder uses
-  <PS folder>/anonimizadas/grupos.csv    code -> seminar group, and its source
-  <PS folder>/entregas/clave_grupos.csv  code -> original file name
-  <PS folder>/entregas/revisar_anonimizadas.pdf
+  <task folder>/anonimizadas/modo.json     which route this folder uses
+  <task folder>/anonimizadas/grupos.csv    code -> seminar group, and its source
+  <task folder>/entregas/clave_grupos.csv  code -> original file name
+  <task folder>/entregas/revisar_anonimizadas.pdf
                                          every copy in one file, a bookmark per
                                          code, for a person's check by eye
-  <PS folder>/entregas/revisar_imagenes.pdf
+  <task folder>/entregas/revisar_imagenes.pdf
                                          only the images where a name could be
                                          (page 1, page headers, scans, names
                                          covered by OCR) of the copies made in
@@ -120,7 +120,7 @@ The report ends with what a person should check, most likely first:
 It cannot see a handwritten name that OCR misses, or a student missing from
 the roster.
 
-Areas a person asks to cover go in <PS folder>/anonimizadas/tapar.csv, with
+Areas a person asks to cover go in <task folder>/anonimizadas/tapar.csv, with
 the columns codigo, pagina, zona, and are blacked out on every run (image
 pixels included). A zona is either "imagen N", the page's Nth image as the
 report numbers them, or "x0 y0 x1 y1", fractions of the page from its top
@@ -1073,7 +1073,7 @@ def import_from(src_dir, ent, key_path, dry, explain=False, students=()):
         print('  imported although nearly the same text as another copy, because another group sent it '
               '(possible copying between groups, look at it): %d  %s' % (len(other_group), ', '.join(other_group)))
     if taken or held or clashes:
-        print('  rename a held file (e.g. add the group: "S201G6 problem set.pdf") and import it again')
+        print('  rename a held file (e.g. add the group: "S101G6 problem set.pdf") and import it again')
     print('  %s entregas/: %d, of which %d with too little text to compare (scans?)'
           % ('would be copied to' if dry else 'copied to', brought, low_text))
     print()

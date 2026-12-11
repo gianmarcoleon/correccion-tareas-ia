@@ -1,9 +1,9 @@
 """Changes what a failure code is worth, or merges two codes, in every graded copy at once.
 
-Usage, from PSn (dry run unless --aplicar):
-  python -I tools/recalibrar.py . <check> <fallo> --puntos 0.5            the code now scores 0.5
-  python -I tools/recalibrar.py . <check> <fallo> --a <otro_fallo>        copies with <fallo> now carry <otro_fallo>
-  python -I tools/recalibrar.py . <check> <fallo> --texto "New comment."  new text for the code
+Usage, from the task folder (tareas/<name>) (dry run unless --aplicar):
+  python -I ../../tools/recalibrar.py . <check> <fallo> --puntos 0.5            the code now scores 0.5
+  python -I ../../tools/recalibrar.py . <check> <fallo> --a <otro_fallo>        copies with <fallo> now carry <otro_fallo>
+  python -I ../../tools/recalibrar.py . <check> <fallo> --texto "New comment."  new text for the code
   options: --dir <folder>   the graders' JSON files (default correccion/pasada1)
            --aplicar        write the changes (a backup goes to correccion/backup_recalibrar_<time>/)
 

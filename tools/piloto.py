@@ -1,9 +1,9 @@
 """Picks the 8-10 copies for the pilot grading: a spread of what the real run will meet.
 
-Usage, from PSn:
-  python -I tools/piloto.py .               9 copies
-  python -I tools/piloto.py . --n 10
-  python -I tools/piloto.py . --excluir G04 G11    leave these out (e.g. a copy already seen)
+Usage, from the task folder (tareas/<name>):
+  python -I ../../tools/piloto.py .               9 copies
+  python -I ../../tools/piloto.py . --n 10
+  python -I ../../tools/piloto.py . --excluir G04 G11    leave these out (e.g. a copy already seen)
 
 Looks only at anonimizadas/: pages, typed text, share of each page covered by pictures
 and seminar group. It picks the copy with the most typed text, the one with the least,

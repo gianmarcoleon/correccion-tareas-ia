@@ -1,8 +1,8 @@
 """Numeric pre-check: does each expected number appear in a copy's typed text?
 
-Usage, from PSn:
-  python -I tools/prechequeo.py .                      every copy in anonimizadas/
-  python -I tools/prechequeo.py . G01 G02 ...          only these
+Usage, from the task folder (tareas/<name>):
+  python -I ../../tools/prechequeo.py .                      every copy in anonimizadas/
+  python -I ../../tools/prechequeo.py . G01 G02 ...          only these
   options: --out <folder>   default correccion/prechequeo
 
 It reads the rubric's "numerico" entries and anonimizadas/<Gnn>.pdf. A check lists

@@ -1,5 +1,5 @@
 """
-curso.json, the student ID pattern, Moodle's English column titles and the shared politicas.md.
+curso.json, the student ID pattern, Moodle's English column titles the workspace fallback of curso.json and the start-up check of a task folder.
 
     python -I tests/test_curso.py
 
@@ -54,19 +54,19 @@ def run(*args):
 def test_config(tmp):
     ps = os.path.join(tmp, "config")
     os.makedirs(ps)
-    cfg = curso.load(ps)
+    cfg = curso.load(ps, workspace=ps)
     check("no curso.json: the defaults", cfg == curso.DEFAULTS)
     check("default ZIP limit: 500 MB, ZIPs built to 480 MB", curso.zip_limit(cfg) == (500e6, 480e6))
     check("default: no student ID pattern", curso.student_id(cfg) is None)
     shutil.copy(os.path.join(HERE, "..", "curso.json"), ps)
-    check("the template curso.json gives the defaults", curso.load(ps) == curso.DEFAULTS)
+    check("the template curso.json gives the defaults", curso.load(ps, workspace=ps) == curso.DEFAULTS)
     write(os.path.join(ps, "curso.json"), json.dumps(
         {"course_name": "Example course", "student_id_pattern": "u\\d{6}", "moodle_zip_limit_mb": 250}))
-    cfg = curso.load(ps)
+    cfg = curso.load(ps, workspace=ps)
     check("values read", cfg["course_name"] == "Example course" and cfg["moodle_zip_limit_mb"] == 250)
     check("ZIP limit 250 MB, ZIPs built to 240 MB", curso.zip_limit(cfg) == (250e6, 240e6))
     write(os.path.join(ps, "curso.json"), json.dumps({"moodle_zip_limit_mb": 100}))
-    cfg = curso.load(ps)
+    cfg = curso.load(ps, workspace=ps)
     check("a key left out keeps its default", cfg["student_id_pattern"] is None and cfg["moodle_zip_limit_mb"] == 100)
     for bad, what in (("{not json", "invalid JSON stops"),
                       ('{"student_id_pattern": "u(\\\\d"}', "an invalid regex stops"),
@@ -74,7 +74,7 @@ def test_config(tmp):
                       ('{"moodle_zip_limit_mb": 0}', "a limit of 0 stops"),
                       ('["a list"]', "a JSON that is not an object stops")):
         write(os.path.join(ps, "curso.json"), bad)
-        check(what, exits(curso.load, ps))
+        check(what, exits(curso.load, ps, ps))
 
 
 def test_student_id():
@@ -125,7 +125,7 @@ WORKSHEET_EN = ('"Identifier","Full name","Email address","Status","Group","Grad
 
 def test_moodle_english(tmp):
     import fitz
-    ps = os.path.join(tmp, "ps_en")
+    ps = os.path.join(WS, "tareas", "ps_en")
     write(os.path.join(ps, "rubrica.json"), json.dumps(
         {"bloques": [{"id": "b1", "peso": 1, "checks": [{"max": 10}]}]}))
     write(os.path.join(ps, "correccion", "notas.csv"), "grupo,nota_final,b1\nS301 G4,8.5,8.5\nS302 G1,3.5,7\n")
@@ -139,7 +139,7 @@ def test_moodle_english(tmp):
         os.makedirs(os.path.join(ps, "final"), exist_ok=True)
         d.save(os.path.join(ps, "final", g + "_comentado.pdf"))
         d.close()
-    code, out = run(os.path.join(TOOLS, "moodle.py"), ps, "--grupos", "grupos_moodle.txt", "--write")
+    code, out = run(os.path.join(WS_TOOLS, "moodle.py"), ps, "--grupos", "grupos_moodle.txt", "--write")
     check("moodle.py runs on an English worksheet", code == 0)
     if code:
         print(out)
@@ -161,39 +161,80 @@ def test_moodle_english(tmp):
     check("ZIP folders in Moodle's format", names == [
         "S301 G4_100001_assignsubmission_file/S301_G4_comentado.pdf",
         "S302 G1_100002_assignsubmission_file/S302_G1_comentado.pdf"])
-    code, out = run(os.path.join(TOOLS, "arranque.py"), ps)
+    code, out = run(os.path.join(WS_TOOLS, "arranque.py"), ps)
     check("arranque.py: no column missing in an English worksheet",
           code == 0 and "missing columns" not in out)
 
 
 def test_policies(tmp):
-    single = os.path.join(tmp, "alone", "ps")
-    write(os.path.join(single, "politicas.md"), "# Policies\n\n- Deadline: Friday\n")
-    check("one folder, no ../politicas.md: nothing copied", arranque.sync_policies(single) is None)
-    check("one folder: its politicas.md untouched",
-          open(os.path.join(single, "politicas.md"), encoding="utf-8").read() == "# Policies\n\n- Deadline: Friday\n")
-    code, out = run(os.path.join(TOOLS, "arranque.py"), single)
+    """A task's own politicas.md is the one used: no shared ../politicas.md is read or copied."""
+    task = os.path.join(WS, "tareas", "alone")
+    write(os.path.join(task, "politicas.md"), "# Policies\n\n- Deadline: Friday\n- Tone:\n")
+    write(os.path.join(WS, "tareas", "politicas.md"), "# Shared\n\n- Deadline: Monday\n")
+    code, out = run(os.path.join(WS_TOOLS, "arranque.py"), task)
     line = [x for x in out.splitlines() if "politicas.md" in x]
-    check("arranque.py says OK for a single folder's own politicas.md",
-          line and line[0].split()[0] == "OK" and "single folder" in line[0])
-    root = os.path.join(tmp, "shared")
-    mine = os.path.join(root, "any name")
-    write(os.path.join(root, "politicas.md"), "# Shared\n\n- Deadline: Monday\n\n## Solo para esta carpeta\n\n- ignored\n")
-    write(os.path.join(mine, "politicas.md"), "old\n\n## Solo para esta carpeta\n\n- groups named with letters\n")
-    note = arranque.sync_policies(mine)
-    text = open(os.path.join(mine, "politicas.md"), encoding="utf-8").read()
-    check("shared file copied, whatever the folder is called", note and note.startswith("copied"))
-    check("the folder's own section kept, the shared file's dropped",
-          "Deadline: Monday" in text and "groups named with letters" in text and "ignored" not in text)
-    check("the folder's earlier policies kept aside",
-          os.path.exists(os.path.join(mine, "politicas_antes_de_compartir.md")))
-    check("a second run changes nothing", arranque.sync_policies(mine).startswith("the same"))
+    check("arranque.py: the task's own politicas.md, 1 item blank",
+          code == 0 and line and line[0].split()[0] == "CHECK" and "1 items still blank" in line[0])
+    check("arranque.py: a ../politicas.md is not copied in",
+          open(os.path.join(task, "politicas.md"), encoding="utf-8").read() == "# Policies\n\n- Deadline: Friday\n- Tone:\n")
+    check("arranque.py no longer has the sync", not hasattr(arranque, "sync_policies"))
+    os.remove(os.path.join(WS, "tareas", "politicas.md"))
+    code, out = run(os.path.join(WS_TOOLS, "arranque.py"), os.path.join(tmp, "outside"))
+    check("arranque.py stops on a folder outside tareas/", code == 1 and "not a task folder" in out)
+    code, out = run(os.path.join(WS_TOOLS, "arranque.py"), WS)
+    check("arranque.py stops on the workspace itself", code == 1 and "not a task folder" in out)
+
+
+def make_workspace(tmp):
+    """A copy of the workspace's tools and templates, so the tools find it through their own path."""
+    global WS, WS_TOOLS
+    WS = os.path.join(tmp, "ws")
+    ign = shutil.ignore_patterns("__pycache__", "*.pyc")
+    shutil.copytree(TOOLS, os.path.join(WS, "tools"), ignore=ign)
+    shutil.copytree(os.path.join(HERE, "..", "plantillas"), os.path.join(WS, "plantillas"), ignore=ign)
+    for f in ("GRADING_GUIDE.md", "curso.json"):
+        shutil.copy(os.path.join(HERE, "..", f), WS)
+    os.makedirs(os.path.join(WS, "tareas"))
+    os.makedirs(os.path.join(tmp, "outside"))
+    WS_TOOLS = os.path.join(WS, "tools")
+
+
+def test_fallback(tmp):
+    """curso.json: the task's own, else the workspace's."""
+    ws = os.path.join(tmp, "fallback")
+    task = os.path.join(ws, "tareas", "t1")
+    os.makedirs(task)
+    write(os.path.join(ws, "curso.json"), json.dumps({"course_name": "Workspace course", "moodle_zip_limit_mb": 300}))
+    cfg = curso.load(task, workspace=ws)
+    check("no task curso.json: the workspace's is used", cfg["course_name"] == "Workspace course"
+          and cfg["moodle_zip_limit_mb"] == 300 and curso.source(task, ws) == os.path.join(ws, "curso.json"))
+    write(os.path.join(task, "curso.json"), json.dumps({"course_name": "Task course"}))
+    cfg = curso.load(task, workspace=ws)
+    check("the task's curso.json wins, whole (no key taken from the workspace's)",
+          cfg["course_name"] == "Task course" and cfg["moodle_zip_limit_mb"] == 500)
+    os.remove(os.path.join(ws, "curso.json"))
+    os.remove(os.path.join(task, "curso.json"))
+    check("neither: the defaults", curso.load(task, workspace=ws) == curso.DEFAULTS and curso.source(task, ws) is None)
+    check("the default workspace is the folder above tools/",
+          os.path.realpath(curso.WORKSPACE) == os.path.realpath(os.path.join(HERE, "..")))
+    # the tool itself, in a copy of the workspace: the workspace's curso.json, then the task's
+    t2 = os.path.join(WS, "tareas", "cfg")
+    os.makedirs(t2)
+    write(os.path.join(WS, "curso.json"), json.dumps({"course_name": "WS"}))
+    code, out = run(os.path.join(WS_TOOLS, "curso.py"), t2)
+    check("curso.py: the workspace's curso.json", code == 0 and "the workspace's" in out and '"WS"' in out)
+    write(os.path.join(t2, "curso.json"), json.dumps({"course_name": "T2"}))
+    code, out = run(os.path.join(WS_TOOLS, "curso.py"), t2)
+    check("curso.py: the task's own curso.json", code == 0 and "the task's own" in out and '"T2"' in out)
+    shutil.copy(os.path.join(HERE, "..", "curso.json"), WS)
 
 
 def main():
     tmp = tempfile.mkdtemp(prefix="test_curso_")
     try:
+        make_workspace(tmp)
         test_config(tmp)
+        test_fallback(tmp)
         test_student_id()
         test_aliases(tmp)
         test_moodle_english(tmp)

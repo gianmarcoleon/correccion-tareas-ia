@@ -170,7 +170,7 @@ Al final, para devolver las notas, hacen falta otras dos (la IA se las recordar�
    número a partir de los demás: un número equivocado manda el PDF de un grupo a otro.
 
 Los grupos tienen que llamarse como `S101 G1` (seminario y número de grupo). Si en su curso se llaman de
-otra forma (701A, por ejemplo), la IA tiene un programa que los convierte; dígaselo al empezar.
+otra forma (101A, por ejemplo), la IA tiene un programa que los convierte; dígaselo al empezar.
 
 ## 5. Las reglas generales: `politicas.md`
 

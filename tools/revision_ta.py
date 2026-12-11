@@ -2,15 +2,15 @@
 The TAs' review of the graded copies, as a table: export what needs a look, collect the decisions,
 apply them, and see who still owes what.
 
-    python -I tools/revision_ta.py exportar . [--ta Ana | --seminario S301 | --grupos "S301 G7,S301 G9"]
+    python -I ../../tools/revision_ta.py exportar . [--ta Ana | --seminario S301 | --grupos "S301 G7,S301 G9"]
                                               [--todo] [--salida correccion/revision/ana.csv]
-    python -I tools/revision_ta.py aplicar  . <table.csv> [--ta Ana] [--decisiones correccion/decisiones.md]
+    python -I ../../tools/revision_ta.py aplicar  . <table.csv> [--ta Ana] [--decisiones correccion/decisiones.md]
                                               [--aceptar-vacios] [--dry-run]
-    python -I tools/revision_ta.py casos    . [--ta Ana | --seminario S301 | --grupos …] [--dir correccion/pasada1]
-    python -I tools/revision_ta.py aplicar-casos . correccion/revision/casos.csv [--ta Ana] [--dry-run]
-    python -I tools/revision_ta.py copias   . [--ta Ana]
-    python -I tools/revision_ta.py aplicar-copias . correccion/revision/copias.csv [--ta Ana] [--dry-run]
-    python -I tools/revision_ta.py estado   . [--tas correccion/tas.csv]
+    python -I ../../tools/revision_ta.py casos    . [--ta Ana | --seminario S301 | --grupos …] [--dir correccion/pasada1]
+    python -I ../../tools/revision_ta.py aplicar-casos . correccion/revision/casos.csv [--ta Ana] [--dry-run]
+    python -I ../../tools/revision_ta.py copias   . [--ta Ana]
+    python -I ../../tools/revision_ta.py aplicar-copias . correccion/revision/copias.csv [--ta Ana] [--dry-run]
+    python -I ../../tools/revision_ta.py estado   . [--tas correccion/tas.csv]
 
 exportar   (--regla "4c [GRAFICO]": the decisions taken under that case's rule, after it was replaced)
            writes one CSV (it opens in Excel or Google Sheets) with a row per flagged check of the
@@ -166,6 +166,19 @@ def tas_table(ps, path=None):
     return res
 
 
+def ta_seminars(ps, ta):
+    """The seminars correccion/tas.csv lists for this TA; stops with a clear message otherwise."""
+    if not os.path.exists(os.path.join(out_dir(ps), "tas.csv")):
+        sys.exit("--ta %s: there is no correccion/tas.csv, so this task is graded by one person: run the "
+                 "same command without --ta (it then takes every group)" % ta)
+    table = tas_table(ps)
+    seminars = table.get(ta) or next((v for k, v in table.items() if k.lower() == (ta or "").lower()), None)
+    if not seminars:
+        sys.exit("--ta %s: no seminars for that name in correccion/tas.csv (columns ta, seminarios; names "
+                 "there: %s)" % (ta, ", ".join(sorted(table)) or "none"))
+    return seminars
+
+
 # ------------------------------------------------------------------ exportar
 def exportar(ps, args):
     rub, specs, groups = load(ps)
@@ -190,9 +203,7 @@ def exportar(ps, args):
             chosen.add(c)
     seminars = None
     if opt("--ta"):
-        seminars = tas_table(ps).get(opt("--ta"))
-        if not seminars:
-            sys.exit("--ta %s: no seminars for that name in correccion/tas.csv (columns ta, seminarios)" % opt("--ta"))
+        seminars = ta_seminars(ps, opt("--ta"))
     if opt("--seminario"):
         seminars = [opt("--seminario")]
     rows, ngroups = [], set()
@@ -230,7 +241,8 @@ def exportar(ps, args):
     print("wrote %s: %d row(s) in %d group(s)%s" % (dest, len(rows), len(ngroups), "" if rows else " (nothing flagged)"))
     if rows:
         print("The TA fills in decision (and fallo / comentario where needed), then: "
-              "python -I tools/revision_ta.py aplicar . %s --ta <name>" % dest)
+              "python -I ../../tools/revision_ta.py aplicar . %s%s" % (os.path.relpath(dest, ps),
+                                                                       " --ta \"%s\"" % opt("--ta") if opt("--ta") else ""))
 
 
 # ------------------------------------------------------------------ aplicar
@@ -447,7 +459,7 @@ def apply_rows(ps, rows, args, rules=()):
     changed = sum(1 for x in log_rows if x["antes"] != x["despues"])
     print("applied %d row(s) in %d copies (%d change the score); backups in %s" % (len(todo), len(cache), changed, back))
     print("calls added to %s; log in correccion/revision_ta_log.csv; %d fixed in lectura2" % (os.path.relpath(dec_file, ps), n2))
-    print("next: python tools/finish_grading.py . rubrica.json --out correccion")
+    print("next: python ../../tools/finish_grading.py . rubrica.json --out correccion")
 
 
 # ------------------------------------------------------------------ casos
@@ -494,9 +506,7 @@ def chosen_codes(ps, groups, args):
             chosen.add(c)
     seminars = None
     if opt("--ta"):
-        seminars = tas_table(ps).get(opt("--ta"))
-        if not seminars:
-            sys.exit("--ta %s: no seminars for that name in correccion/tas.csv (columns ta, seminarios)" % opt("--ta"))
+        seminars = ta_seminars(ps, opt("--ta"))
     if opt("--seminario"):
         seminars = [opt("--seminario")]
     return [c for c in sorted(groups) if (chosen is None or c in chosen)
@@ -571,7 +581,8 @@ def casos(ps, args):
         print("  … and %d more" % (len(rows) - 12))
     print("wrote %s (and %s)" % (os.path.relpath(dest, ps), os.path.relpath(os.path.splitext(dest)[0] + "_copias.csv", ps)))
     print("The TA decides each case in decision (see the guide), writes the general rule in regla, and the "
-          "session runs: python -I tools/revision_ta.py aplicar-casos . %s" % os.path.relpath(dest, ps))
+          "session runs: python -I ../../tools/revision_ta.py aplicar-casos . %s%s"
+          % (os.path.relpath(dest, ps), " --ta \"%s\"" % opt("--ta") if opt("--ta") else ""))
 
 
 def aplicar_casos(ps, args):
@@ -717,7 +728,8 @@ def ai_message(ps):
     p = os.path.join(ps, "politicas.md")
     if os.path.exists(p):
         for line in open(p, encoding="utf-8"):
-            if re.search(r"flagged for AI|sospecha de IA|message students read", line, re.IGNORECASE):
+            if re.search(r"flagged for AI|AI message|message (?:the )?students read|sospecha de IA|mensaje (?:est[aá]ndar )?"
+                         r"(?:de|sobre) (?:la )?IA|missatge", line, re.IGNORECASE):
                 m = re.search(r'"([^"]{5,})"', line)
                 if m:
                     return m.group(1).strip()
@@ -781,7 +793,8 @@ def copias(ps, args):
     if not msg:
         print("  note: no standard AI message found in politicas.md; the TA writes it in mensaje")
     print("The TA writes ok (confirm) or no (reverse) in confirmar, and the mensaje for a COPIA; then: "
-          "python -I tools/revision_ta.py aplicar-copias . %s" % os.path.relpath(dest, ps))
+          "python -I ../../tools/revision_ta.py aplicar-copias . %s%s"
+          % (os.path.relpath(dest, ps), " --ta \"%s\"" % opt("--ta") if opt("--ta") else ""))
 
 
 def aplicar_copias(ps, args):
@@ -853,7 +866,7 @@ def aplicar_copias(ps, args):
                         "despues": "confirmed" if (code, r) in ok_rows else "reversed", "fallo": "",
                         "comentario": r.get("mensaje", ""), "motivo_anterior": r.get("evidencia", ""), "regla": "copias"})
     print("correccion/copias.csv: %d group(s); correccion/aviso_ia.csv: %d group(s)" % (len(cop), len(avi)))
-    print("next: python tools/finish_grading.py . rubrica.json --out correccion")
+    print("next: python ../../tools/finish_grading.py . rubrica.json --out correccion")
 
 
 # ------------------------------------------------------------------ estado

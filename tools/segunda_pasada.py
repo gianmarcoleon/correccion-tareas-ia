@@ -1,8 +1,8 @@
 """Second pass: sort each check into a route, build the reading files, check the results.
 
-Run from PSn, with python -I. Prints only codes, check ids and counts.
+Run from the task folder (tareas/<name>), with python -I. Prints only codes, check ids and counts.
 
-  python -I tools/segunda_pasada.py preparar . [--decisiones correccion/decisiones.md]
+  python -I ../../tools/segunda_pasada.py preparar . [--decisiones correccion/decisiones.md]
       Reads the first pass (correccion/pasada1/Gnn.json, with "medio" and the
       pages of every answer) and the TA's rulings. For each copy it writes, in
       lectura2/<Gnn>/:
@@ -27,14 +27,14 @@ Run from PSn, with python -I. Prints only codes, check ids and counts.
       file, a listed file does not exist, or a copy is listed twice with
       different files. --decisiones <file> applies one file to every copy.
 
-  python -I tools/segunda_pasada.py saltar . [--forzar]
+  python -I ../../tools/segunda_pasada.py saltar . [--forzar]
       No second pass: copies the first-pass grades (correccion/pasada1/Gnn.json) to
       correccion/, where the review tables, notas_a_originales.py, moodle.py and
       comprobar_final.py read them. It stops if a copy in correccion/ is newer than its
       first-pass file (a hand correction would be lost) unless --forzar, and keeps a
       backup of any file it replaces in correccion/backup_saltar_<time>/.
 
-  python -I tools/segunda_pasada.py comprobar .
+  python -I ../../tools/segunda_pasada.py comprobar .
       After the second-pass agents: sets every "fijos" score the agent got
       wrong (and says so), and counts, by route, the scores that changed from
       the first pass.
@@ -269,7 +269,7 @@ def saltar(P, force):
         shutil.copy2(os.path.join(first, f), dst)
     print("no second pass: %d first-pass grades copied to correccion/%s"
           % (len(codes), "; %d replaced, backup in %s" % (kept, os.path.relpath(backup, P)) if kept else ""))
-    print("next: python tools/finish_grading.py . rubrica.json --out correccion")
+    print("next: python ../../tools/finish_grading.py . rubrica.json --out correccion")
 
 
 def main():

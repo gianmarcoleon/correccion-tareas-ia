@@ -1,7 +1,7 @@
 """
 Quick check before anything is uploaded to Moodle: one line per check, OK, CHECK or FAIL.
 
-    python -I tools/comprobar_final.py <PS folder>
+    python -I ../../tools/comprobar_final.py <task folder>
 
   OK     nothing to do
   CHECK  a person confirms (the list says what), then uploads

@@ -1,17 +1,17 @@
 """Did a grader skip anything? Checks a pass and flags what it finds.
 
-Usage, from PSn:
-  python -I tools/comprobar_omisiones.py . correccion/pasada1 lectura --sin-dec --marcar   (first pass)
-  python -I tools/comprobar_omisiones.py . correccion lectura2 --marcar                    (second pass)
+Usage, from the task folder (tareas/<name>):
+  python -I ../../tools/comprobar_omisiones.py . correccion/pasada1 lectura --sin-dec --marcar   (first pass)
+  python -I ../../tools/comprobar_omisiones.py . correccion lectura2 --marcar                    (second pass)
   ... [session-folder]
-  ... --todas             read the logs of every session of this folder, newest last (when
+  ... --todas             read the logs of every session of the workspace and this folder, newest last (when
                           grading spanned sessions); otherwise only the newest, or the one given
 
 <P> holds rubrica.json, <out> one <Gnn>.json per submission, <lec> the reading
 folder made by lectura.py (with <Gnn>/leer.txt and <Gnn>/paginas.json). The logs
-are those of the most recent Claude Code session started in this folder (on
-any computer: they are found from the folder's own path), or of the session
-folder given.
+are those of the most recent Claude Code session, started in the workspace root
+(the usual case) or in this task folder, whose graders wrote to <out> (they are
+found from the two folders' own paths), or of the session folder given.
 
 For each submission it looks for five kinds of omission:
   ESTRUCTURA  checks missing, repeated or out of order, scores the rubric does
@@ -41,6 +41,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
+import espacio
+
 SHARED = ("rubrica.json", "criterios.md", "preguntas_core.md")
 FIELDS = ("id", "puntos", "pagina", "evidencia", "revisar", "motivo_revisar", "medio")   # plus "fallo" or "comentario"
 MIN_WORDS = 3
@@ -60,29 +63,18 @@ def required(lec, code):
     return out
 
 
-def project_logs(folder=None):
-    """Claude Code's log folder for sessions started in the problem set's folder, on this
-    computer (Mac or Windows). Claude Code names it after the folder's absolute path, with
-    every character other than a letter or a digit turned into "-", and cuts very long names."""
-    base = os.path.join(os.path.expanduser("~"), ".claude", "projects")
-    here = os.path.abspath(folder or os.getcwd())
-    wants = {re.sub(r"[^A-Za-z0-9]", "-", p).lower() for p in (here, os.path.realpath(here))}
-    names = os.listdir(base) if os.path.isdir(base) else []
-    for d in names:
-        if d.lower() in wants:
-            return os.path.join(base, d)
-    for d in names:                      # a long path: Claude Code keeps its first 200 characters
-        if any(len(w) > 200 and d.lower().startswith(w[:200]) for w in wants):
-            return os.path.join(base, d)
-    sys.exit(f"No Claude Code logs for this folder under {base}. Run from the problem set's folder, "
-             "or give the session folder.")
-
-
-def newest_session(folder=None):
-    dirs = [d for d in glob.glob(os.path.join(project_logs(folder), "*")) if os.path.isdir(os.path.join(d, "subagents"))]
-    if not dirs:
-        sys.exit("No session with subagents in this folder's logs.")
-    return max(dirs, key=lambda d: os.path.getmtime(os.path.join(d, "subagents")))
+def newest_session(P, lec, out_dir):
+    """The newest session whose graders wrote to out_dir, among the sessions started in the task
+    folder or in the workspace root (espacio.py)."""
+    found = espacio.sessions(P)
+    if not found:
+        sys.exit("No Claude Code session with subagents in the logs of this task folder or of the workspace "
+                 "(%s), under %s. Run from the task folder, or give the session folder."
+                 % (espacio.WORKSPACE, os.path.join(os.path.expanduser("~"), ".claude", "projects")))
+    for s in reversed(found):
+        if reads_by_code(s, lec, out_dir):
+            return s
+    return found[-1]
 
 
 def message_path(text, name):
@@ -141,10 +133,9 @@ def main():
         sys.exit(__doc__)
     P, out, lec = args[:3]
     if "--todas" in sys.argv:
-        sessions = sorted((d for d in glob.glob(os.path.join(project_logs(P), "*"))
-                           if os.path.isdir(os.path.join(d, "subagents"))), key=lambda d: os.path.getmtime(d))
+        sessions = espacio.sessions(P)
     else:
-        sessions = [args[3] if len(args) > 3 else newest_session(P)]
+        sessions = [args[3] if len(args) > 3 else newest_session(P, lec, out)]
     mark, with_dec = "--marcar" in sys.argv, "--sin-dec" not in sys.argv
     r = json.load(open(os.path.join(P, "rubrica.json"), encoding="utf-8"))
     ids = [c["id"] for b in r["bloques"] for c in b["checks"]]

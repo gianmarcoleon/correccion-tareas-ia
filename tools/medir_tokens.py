@@ -1,9 +1,11 @@
 """Token use per subagent of one Claude Code session, numbers only.
 
-Usage, from PSn: python -I tools/medir_tokens.py [session-folder]
+Usage, from the task folder (tareas/<name>): python -I ../../tools/medir_tokens.py [session-folder]
 
-With no argument it takes the most recent Claude Code session started in this
-folder (its logs are found from the folder's own path, on any computer). For
+With no argument it takes the most recent Claude Code session whose graders
+were given this task folder's path, started in the workspace root (the usual
+case) or in the task folder (the logs are found from the two folders' own
+paths, on any computer); failing that, the most recent session of either. For
 each subagent it prints whether it is a first- or second-pass grader, the
 model, the codes named in the first line of its prompt, turns, cache written,
 cache read, fresh input and output, and a cost at API prices (cache writes at
@@ -17,6 +19,9 @@ import re
 import statistics
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves tools/ off the path
+import espacio
+
 PRICES = {"opus": (4.0, 20.0, 0.20), "sonnet": (2.0, 10.0, 0.20)}  # in, out, cache read; $/MTok
 
 
@@ -27,23 +32,6 @@ def price(model):
     return None
 
 
-def project_logs(folder=None):
-    """Claude Code's log folder for sessions started in the problem set's folder, on this
-    computer (Mac or Windows). Claude Code names it after the folder's absolute path, with
-    every character other than a letter or a digit turned into "-", and cuts very long names."""
-    base = os.path.join(os.path.expanduser("~"), ".claude", "projects")
-    here = os.path.abspath(folder or os.getcwd())
-    wants = {re.sub(r"[^A-Za-z0-9]", "-", p).lower() for p in (here, os.path.realpath(here))}
-    names = os.listdir(base) if os.path.isdir(base) else []
-    for d in names:
-        if d.lower() in wants:
-            return os.path.join(base, d)
-    for d in names:                      # a long path: Claude Code keeps its first 200 characters
-        if any(len(w) > 200 and d.lower().startswith(w[:200]) for w in wants):
-            return os.path.join(base, d)
-    sys.exit(f"No Claude Code logs for this folder under {base}. Run from the problem set's folder.")
-
-
 def main():
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
         print(__doc__)
@@ -51,11 +39,10 @@ def main():
     if len(sys.argv) > 1:
         folder = sys.argv[1]
     else:
-        dirs = [d for d in glob.glob(os.path.join(project_logs(), "*"))
-                if os.path.isdir(os.path.join(d, "subagents"))]
-        if not dirs:
-            sys.exit("No session with subagents in this folder's logs yet.")
-        folder = max(dirs, key=lambda d: os.path.getmtime(os.path.join(d, "subagents")))
+        folder = espacio.newest_session(os.getcwd())
+        if not folder:
+            sys.exit("No session with subagents yet in the logs of this task folder or of the workspace (%s)."
+                     % espacio.WORKSPACE)
     files = glob.glob(os.path.join(folder, "subagents", "*.jsonl"))
     print(f"{len(files)} subagents in {os.path.basename(folder)}")
     rows = []

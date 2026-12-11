@@ -1,11 +1,12 @@
 """
 Course settings and Moodle column titles, shared by the tools.
 
-    python -I tools/curso.py <PS folder>     prints the settings in force there
+    cd "tareas/<name>" && python -I ../../tools/curso.py .     prints the settings in force there
 
-curso.json, in the problem-set folder (next to GRADING_GUIDE.md), holds what changes from one
-course or institution to another. Every key is optional; a missing file, or a missing key, gives
-the default:
+curso.json holds what changes from one course or institution to another. The workspace's own
+curso.json (next to GRADING_GUIDE.md) is the default for every task; a task folder can have its
+own curso.json, which is then used instead (the whole file, not key by key). Every key is
+optional; a missing file, or a missing key, gives the default:
 
     {
       "course_name": null,           free text, shown by arranque.py; used for nothing else
@@ -31,6 +32,7 @@ import os
 import re
 import sys
 
+WORKSPACE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the folder that holds tools/
 DEFAULTS = {"course_name": None, "student_id_pattern": None, "moodle_zip_limit_mb": 500}
 MARGIN = 0.96                       # 480 MB for Moodle's 500 MB: the margin the tools always kept
 
@@ -84,19 +86,30 @@ def described(names):
     return ", ".join("%s (%s)" % (n, " / ".join(COLUMNS[n])) if COLUMNS.get(n) else n for n in names)
 
 
-def load(ps):
-    """The settings of curso.json in the folder `ps`, with the defaults for what it leaves out.
-    Stops with a clear message if the file is not valid JSON or a value has the wrong type."""
+def source(ps, workspace=None):
+    """The curso.json in force for the task folder `ps`: its own, else the workspace's; None if
+    neither exists."""
+    for folder in (ps, workspace or WORKSPACE):
+        path = os.path.join(folder, "curso.json")
+        if os.path.exists(path):
+            return path
+    return None
+
+
+def load(ps, workspace=None):
+    """The settings of the curso.json in force for the task folder `ps` (its own, else the
+    workspace's), with the defaults for what it leaves out. Stops with a clear message if the
+    file is not valid JSON or a value has the wrong type."""
     cfg = dict(DEFAULTS)
-    path = os.path.join(ps, "curso.json")
-    if not os.path.exists(path):
+    path = source(ps, workspace)
+    if not path:
         return cfg
     try:
         with open(path, encoding="utf-8-sig") as fh:
             data = json.load(fh)
     except ValueError as e:
-        sys.exit("curso.json is not valid JSON (line %s): fix it or delete it to use the defaults"
-                 % getattr(e, "lineno", "?"))
+        sys.exit("%s is not valid JSON (line %s): fix it or delete it to use the defaults"
+                 % (path, getattr(e, "lineno", "?")))
     if not isinstance(data, dict):
         sys.exit("curso.json must be one JSON object, {\"key\": value, ...}")
     unknown = sorted(k for k in data if k not in DEFAULTS and not k.startswith("_"))
@@ -133,13 +146,15 @@ def zip_limit(cfg):
 
 
 if __name__ == "__main__":
-    # python -I tools/curso.py <PS folder>: the settings in force there. No argument: this help.
+    # python -I ../../tools/curso.py <task folder>: the settings in force there. No argument: this help.
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print(__doc__)
     else:
-        cfg = load(os.path.abspath(sys.argv[1]))
-        print("curso.json %s" % ("found" if os.path.exists(os.path.join(sys.argv[1], "curso.json"))
-                                 else "not found: the defaults"))
+        ps = os.path.abspath(sys.argv[1])
+        cfg = load(ps)
+        src = source(ps)
+        print("curso.json: %s" % ("the task's own" if src and os.path.dirname(src) == ps else
+                                  "the workspace's (%s)" % src if src else "none found: the defaults"))
         for k in DEFAULTS:
-            print("  %-20s %s%s" % (k, json.dumps(cfg[k]), "" if cfg[k] != DEFAULTS[k] else "  (default)"))
+            print("  %-20s %s%s" % (k, json.dumps(cfg[k], ensure_ascii=False), "" if cfg[k] != DEFAULTS[k] else "  (default)"))
         print("  feedback ZIPs built to at most %.0f MB" % (zip_limit(cfg)[1] / 1e6))

@@ -1,11 +1,11 @@
 """Where is the grading? Which copies are done, which need to run, which to run next.
 
-Usage, from PSn:
-  python -I tools/estado.py .                         status of correccion/pasada1
-  python -I tools/estado.py . --lote 10               also print the next wave of up to 10 codes
-  python -I tools/estado.py . --mover-invalidos       rename each invalid JSON to Gnn.json.invalido
+Usage, from the task folder (tareas/<name>):
+  python -I ../../tools/estado.py .                         status of correccion/pasada1
+  python -I ../../tools/estado.py . --lote 10               also print the next wave of up to 10 codes
+  python -I ../../tools/estado.py . --mover-invalidos       rename each invalid JSON to Gnn.json.invalido
                                                       so a new grader can write that file again
-  python -I tools/estado.py . --reabrir G03 G07       set aside these JSONs (Gnn.json.previo) so the
+  python -I ../../tools/estado.py . --reabrir G03 G07       set aside these JSONs (Gnn.json.previo) so the
                                                       copies are pending again (e.g. the pilot copies
                                                       after the rubric changed)
   options: --dir <folder>   where the graders' JSON files are (default correccion/pasada1)

@@ -163,7 +163,7 @@ At the end, to hand the grades back, you need two more (the AI reminds you):
    Copy the result into a file `grupos_moodle.txt` in the assignment's folder. Never work out a number from
    the others: a wrong number sends one group's PDF to another group.
 
-Groups must be named like `S101 G1` (seminar and group number). If your course names them another way (701A,
+Groups must be named like `S101 G1` (seminar and group number). If your course names them another way (101A,
 for instance), the AI has a program that converts them; tell it at the start.
 
 ## 5. The general rules: `politicas.md`
