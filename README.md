@@ -19,6 +19,9 @@ privacy rules described below.
 
 A short summary in Spanish is at the end ([Resumen en castellano](#resumen-en-castellano)).
 
+**New to AI tools?** Start with the user guide, a step-by-step walk-through for instructors and TAs:
+[USER_GUIDE.md](USER_GUIDE.md) (English) or [GUIA_USUARIO.md](GUIA_USUARIO.md) (castellano).
+
 ## What it does
 
 - Imports submissions from Moodle's "download all submissions" ZIP or from a folder of e-mailed files,
@@ -43,7 +46,10 @@ A short summary in Spanish is at the end ([Resumen en castellano](#resumen-en-ca
 
 - An AI coding agent that can start subagents. Only Claude Code has been tried. The graders are set to
   Claude Sonnet 5.5 at high effort; the coordinating session can run on any model.
-- Python 3 with [PyMuPDF](https://pymupdf.readthedocs.io/): `python3 -m pip install pymupdf`.
+- Python 3 with [PyMuPDF](https://pymupdf.readthedocs.io/), best in a virtual environment:
+  `python3 -m venv ~/correccion-venv && ~/correccion-venv/bin/python -m pip install pymupdf`. The tools run
+  with `python -I`, which ignores packages installed with `pip install --user`; tell the session which
+  interpreter to use.
 - [Tesseract](https://github.com/tesseract-ocr/tesseract), only if you anonymize (it reads scanned pages
   to find names). With Homebrew: `brew install tesseract tesseract-lang`.
 - Microsoft Word or LibreOffice, only if students submit `.docx` files, which are converted to PDF.
@@ -198,6 +204,7 @@ The procedure was written in Spanish and the file names stayed in Spanish:
 ```
 ├── README.md           this page
 ├── LICENSE             MIT
+├── USER_GUIDE.md       step-by-step guide for users new to AI (GUIA_USUARIO.md in Spanish)
 ├── TA_START.md         one-page start for teaching assistants
 ├── GRADING_GUIDE.md    the full procedure
 ├── ARRANQUE.md         what the session asks for at start-up
@@ -238,4 +245,4 @@ grupos y recuentos. Las notas de la IA son borradores para el TA, y nada sobre c
 estudiante sin su confirmación. Límites: el bloqueo solo funciona si la sesión empieza en la carpeta de la
 tarea, no impide que la sesión ejecute un programa propio, y las copias codificadas se envían al proveedor
 del modelo para corregirlas, así que conviene revisar las normas de la propia universidad antes de usarlo.
-Para probarlo con datos inventados, véase `ejemplo/`.
+La guía paso a paso para quien no ha usado IA está en [GUIA_USUARIO.md](GUIA_USUARIO.md). Para probarlo con datos inventados, véase `ejemplo/`.

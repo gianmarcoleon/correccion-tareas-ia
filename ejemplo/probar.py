@@ -12,8 +12,8 @@
   --solo-preparar   stop once the copies are coded and the reading files made (no simulated grades,
                     no rulings): the folder is then ready to try the real AI graders on it.
 
-The tools run with the interpreter in the PYTHON environment variable, by default
-~/.venvs/correccion/bin/python if it exists, else the Python running this script. It needs PyMuPDF.
+The tools run with the interpreter in the PYTHON environment variable, by default the Python
+running this script. It needs PyMuPDF.
 
 What it does: it copies the template (tools/, .claude/, the rule files, curso.json) and the example's
 files into the test folder, where the guide puts them, then runs every step of GRADING_GUIDE.md in
@@ -52,8 +52,7 @@ def python():
     env = os.environ.get("PYTHON")
     if env:
         return env
-    venv = os.path.expanduser(os.path.join("~", ".venvs", "correccion", "bin", "python"))
-    return venv if os.path.exists(venv) else sys.executable
+    return sys.executable
 
 
 PY = python()

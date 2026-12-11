@@ -52,8 +52,7 @@ python ejemplo/probar.py ~/prueba-ejemplo     # another test folder
 (`python3` instead of `python` on a Mac.)
 
 It needs Python 3 with PyMuPDF. The tools run with the interpreter in the `PYTHON` environment
-variable (`PYTHON=python3 python3 ejemplo/probar.py`), by default `~/.venvs/correccion/bin/python`
-if it exists, otherwise the Python that runs the driver. Tesseract is optional (route A then also
+variable (`PYTHON=python3 python3 ejemplo/probar.py`), by default the Python that runs the driver. Tesseract is optional (route A then also
 reads the scanned cover); LibreOffice or Word are not needed, since the example has no .docx.
 
 The driver deletes the test folder and builds it again, but only a folder it made itself. It copies
