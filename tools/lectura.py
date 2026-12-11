@@ -3,8 +3,7 @@
 Usage, from the task folder (tareas/<name>):
   python -I ../../tools/lectura.py . lectura                  every copy in anonimizadas/
   python -I ../../tools/lectura.py . lectura G01 G02 ...      only these
-  python -I ../../tools/lectura.py . lectura2 --paginas G12:3,5 G05:7 ...   (second pass;
-                                                        segunda_pasada.py runs this)
+  (for the second pass, segunda_pasada.py preparar builds lectura2/ itself)
 
 For each code it reads anonimizadas/<Gnn>.pdf and writes, in <out>/<Gnn>/:
   lectura_1.pdf, lectura_2.pdf ...  each page of the submission (with its text
@@ -19,12 +18,12 @@ For each code it reads anonimizadas/<Gnn>.pdf and writes, in <out>/<Gnn>/:
   paginas.json  per page: characters of typed text, share covered by pictures.
   leer.txt      the grader's REQUIRED list: the solution's reading files and
       those of every past solution in the rubric's "referencias_copia" (not
-      with --paginas), this submission's reading files, and texto.txt.
+      in the second pass), this submission's reading files, and texto.txt.
 And <out>/solucion/lectura_1.pdf ... (solucion.pdf), and
 <out>/referencias/<name>/lectura_1.pdf ... for each file in "referencias_copia".
 
-With --paginas, only the pages listed for each code go into its reading files
-(for the final pass), and texto.txt still covers every page.
+In the second pass only the pages of the answers that need their images go into a
+copy's reading files, and texto.txt still covers every page.
 
 Image budget. The rubric's "imagenes" (all optional) decides how many pictures and
 close-ups go into the reading files, which is most of what a copy costs to grade:
@@ -244,32 +243,24 @@ def main():
         mb = sum(os.path.getsize(x) for x in paths) / 1e6
         print(f"{code}: {n} reading pages in {len(paths)} files ({mb:.1f} MB), {n_pics} pictures, {n_det} with close-ups")
         return
-    only = {}
-    if rest and rest[0] == "--paginas":
-        for item in rest[1:]:
-            code, pages = item.split(":")
-            only[code] = pages
-        codes = list(only)
-    else:
-        codes = rest or sorted(f[:-4] for f in os.listdir(os.path.join(P, "anonimizadas"))
-                               if f.startswith("G") and f.endswith(".pdf"))
-        sol, n, _ = build(os.path.join(P, "solucion.pdf"), os.path.join(out, "solucion"), solution=True)
-        print(f"solucion: {n} reading pages in {len(sol)} files")
-        try:
-            refs = json.load(open(os.path.join(P, "rubrica.json"), encoding="utf-8")).get("referencias_copia", [])
-        except (OSError, ValueError):
-            refs = []
-        for ref in refs:
-            name = os.path.splitext(os.path.basename(ref))[0]
-            files, n, _ = build(os.path.join(P, ref), os.path.join(out, "referencias", name), solution=True,
-                                title=f"Referencia {name}")
-            print(f"{ref}: {n} reading pages in {len(files)} files")
+    codes = rest or sorted(f[:-4] for f in os.listdir(os.path.join(P, "anonimizadas"))
+                           if f.startswith("G") and f.endswith(".pdf"))
+    sol, n, _ = build(os.path.join(P, "solucion.pdf"), os.path.join(out, "solucion"), solution=True)
+    print(f"solucion: {n} reading pages in {len(sol)} files")
+    try:
+        refs = json.load(open(os.path.join(P, "rubrica.json"), encoding="utf-8")).get("referencias_copia", [])
+    except (OSError, ValueError):
+        refs = []
+    for ref in refs:
+        name = os.path.splitext(os.path.basename(ref))[0]
+        files, n, _ = build(os.path.join(P, ref), os.path.join(out, "referencias", name), solution=True,
+                            title=f"Referencia {name}")
+        print(f"{ref}: {n} reading pages in {len(files)} files")
     # One process per submission, and a second try if it fails: PyMuPDF can crash now and
     # then on large files.
     failed = []
     for code in codes:
-        cmd = [sys.executable, "-I", os.path.abspath(__file__), P, out, "--una", code,
-               only.get(code, "*") if only else "*"]
+        cmd = [sys.executable, "-I", os.path.abspath(__file__), P, out, "--una", code, "*"]
         if subprocess.run(cmd).returncode and subprocess.run(cmd).returncode:
             failed.append(code)
     if failed:

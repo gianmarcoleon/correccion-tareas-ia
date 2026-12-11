@@ -3,8 +3,8 @@ Check the graders' files for one problem set, then write the annotated PDFs,
 notas.csv and a summary of points and flags. Any problem set: what is graded
 and how it adds up comes from the rubric file.
 
-    python ../../tools/finish_grading.py <task folder> <rubric.json> [--out <folder>] [--check-only]
-                             [--check-rubric] [--parcial] [--similitud <similitud.json>]
+    python ../../tools/finish_grading.py <task folder> <rubric.json> [--out <folder>]
+                             [--check-rubric] [--parcial]
     (the two folders/files come first, then the options)
 
   <task folder>    the problem set's folder, normally "." (run from inside it). Copies are
@@ -13,15 +13,12 @@ and how it adds up comes from the rubric file.
   <rubric.json>  the problem set's rubric (see GRADING_GUIDE.md), normally rubrica.json.
   --out          where the graders' JSON files are and where the outputs go;
                  default <task folder>/correccion.
-  --check-only   validate the JSON files and stop.
   --parcial      work only on the copies that already have a JSON file (the pilot, or a
                  wave in progress), instead of reporting the others as MISSING.
   --check-rubric validate the rubric itself (values, failure codes, numeric specs,
                  comment style of the code texts) and stop. Run it before grading.
-  --similitud    similitud.json made by similitud.py; default <task folder>/correccion/
-                 similitud.json. Its scores fill the two suspicion columns and the
-                 list of similar copies. A grader's own "sospechas" (older protocol)
-                 is used only where the script has no entry for that copy.
+  The scores of <task folder>/correccion/similitud.json (similitud.py) fill the two
+  suspicion columns and the list of similar copies.
 
 Comments. For a check whose rubric entry has "fallos" (a bank of failure codes) the
 grader writes only "fallo" (OK, a code of the bank, or OTRO) and, if it helps, a short
@@ -40,11 +37,10 @@ Writes into the output folder:
   notas.csv               one row per copy: points per block, final grade,
                           number of flags, possible copy, and the two suspicion
                           scores (solutions manual, AI), 0-3
-  An optional <out>/mitad.csv (columns grupo, mensaje) lists copies that the TAs and the
-  professor agreed are plainly copied: they keep their points per block, but nota_final is
+  An optional <out>/mitad.csv (columns grupo, mensaje) lists copies that the person grading
+  has decided are plainly copied: they keep their points per block, but nota_final is
   half of the grade earned, notas.csv has mitad = 1, and the general note on page 1 says so
-  with the message (the text the students read; write it with the TAs). moodle.py
-  reads the same file. Every row needs a message and a group of this problem set.
+  with the message (the text the students read). moodle.py reads the same file. Every row needs a message and a group of this problem set.
   Copying and AI, once the TA has confirmed the session's proposal (revision_ta.py aplicar-copias):
   <out>/copias.csv (grupo, bloque, tipo, mensaje) sets the block's checks, the completeness checks that
   point to it and the copy rule's anula_checks to 0, with the message as their comment;
@@ -76,7 +72,6 @@ TOP_FIELDS = {"codigo", "checks", "posible_copia", "motivo_copia", "comentario_g
 # Signals for the TA, never part of the grade: work that follows a solutions manual
 # too closely, and work that may have been written entirely with AI. 0-3 confidence.
 SUSPICIONS = {"solucionario": "Solutions manual", "ia": "Written with AI"}
-SUSPICION_FIELDS = {"confianza", "donde", "indicios"}
 OK_TEXT = {"es": "Correcto.", "ca": "Correcte.", "en": "Correct."}
 # Every fixed text a student reads, in the three languages of comentarios.idioma.
 TEXTS = {
@@ -93,8 +88,6 @@ TEXTS = {
            "half": "Grade: %s / %s (half of the grade earned)", "grade": "Grade: %s / %s",
            "zero": "%s: 0 points. %s"},
 }
-# The author of the notes, in every language: notas_a_originales.py copies the notes with any of them.
-AUTHORS = tuple(t["author"] for t in TEXTS.values())
 # comentarios.tratamiento: the address forms each language allows (accents optional); en has none.
 ADDRESS = {"es": ("ustedes", "vosotros", "tu", "usted"), "ca": ("vosaltres", "vostes", "tu", "voste"), "en": ()}
 RESERVED = ("OK", "OTRO")        # failure codes every check accepts besides its own bank
@@ -324,18 +317,6 @@ class Rubric:
             errs.append("posible_copia without motivo_copia")
         if not isinstance(d.get("observaciones", ""), str):
             errs.append("observaciones is not text")
-        s = d["sospechas"] if isinstance(d.get("sospechas"), dict) else {}
-        for key in SUSPICIONS if "sospechas" in d else ():
-            v = s.get(key)
-            if not isinstance(v, dict) or set(v) != SUSPICION_FIELDS:
-                errs.append("sospechas.%s must have exactly %s" % (key, sorted(SUSPICION_FIELDS)))
-                continue
-            if v["confianza"] not in (0, 1, 2, 3):
-                errs.append("sospechas.%s confianza %r is not 0-3" % (key, v["confianza"]))
-            if not isinstance(v["donde"], list):
-                errs.append("sospechas.%s donde is not a list" % key)
-            if v["confianza"] and not str(v["indicios"]).strip():
-                errs.append("sospechas.%s scored without evidence" % key)
         return errs, warns
 
     def totals(self, d):
@@ -450,7 +431,7 @@ def write_summary(path, rubric, data, groups, susp, pairs):
     counts = collections.defaultdict(collections.Counter)
     otro = []
     for code in sorted(data, key=lambda c: group_key(groups.get(c))):
-        for c, spec in zip(data[code]["checks"], rubric.checks):
+        for c in data[code]["checks"]:
             counts[c["id"]][c.get("fallo") or "-"] += 1
             if c.get("fallo") == "OTRO":
                 otro.append("- **%s** %s (%s): %s" % (groups.get(code) or code, c["id"], fmt(c["puntos"]),
@@ -551,8 +532,7 @@ def main():
         print("copias.csv / aviso_ia.csv: %s" % "; ".join(bad))
         return
 
-    sim_path = Path(sys.argv[sys.argv.index("--similitud") + 1]) if "--similitud" in sys.argv \
-        else ps / "correccion" / "similitud.json"
+    sim_path = ps / "correccion" / "similitud.json"
     sim = json.loads(sim_path.read_text(encoding="utf-8")) if sim_path.exists() else {}
     data, bad = {}, False
     for code in codes:
@@ -576,13 +556,11 @@ def main():
             print("   warn:  " + w)
         bad |= bool(errs)
         data[code] = d
-    if bad or "--check-only" in sys.argv:
+    if bad:
         return
 
     def susp(code, key):
         v = (sim.get("copias") or {}).get(code, {}).get(key)
-        if v is None:
-            v = ((data[code].get("sospechas") or {}).get(key))
         return v or {"confianza": 0, "donde": [], "indicios": ""}
 
     pairs = [p for p in sim.get("pares", []) if p["a"] in data or p["b"] in data]

@@ -246,26 +246,26 @@ def exportar(ps, args):
 
 
 # ------------------------------------------------------------------ aplicar
-def plan_row(r, spec, cur, text_ok):
+def plan_row(r, spec, cur):
     """(new puntos, fallo or None, comentario or detalle, field) or an error string.
 
     'ok' accepts the grader's proposal as it is: its score, its failure code and its comment. With
     no comentario in the row, a decision that leaves the score and the code as they were keeps the
-    grader's comment (before, it was replaced by an empty one)."""
+    grader's comment."""
     r = dict(r)
     dec = (r.get("decision") or "").strip()
     if dec.lower() in OK_WORDS and not (r.get("fallo") or "").strip() and (cur.get("fallo") or "").strip():
         r["fallo"] = cur["fallo"]
     keep = str(cur.get("detalle") or cur.get("comentario") or "").strip()
     if not (r.get("comentario") or "").strip() and keep:
-        res = _plan_row(dict(r, comentario=keep), spec, cur, text_ok)
+        res = _plan_row(dict(r, comentario=keep), spec, cur)
         if (not isinstance(res, str) and abs(res[0] - cur["puntos"]) < 1e-9
                 and (res[1] or "").upper() == (cur.get("fallo") or "").upper()):
             return res
-    return _plan_row(r, spec, cur, text_ok)
+    return _plan_row(r, spec, cur)
 
 
-def _plan_row(r, spec, cur, text_ok):
+def _plan_row(r, spec, cur):
     valores, top, bank = spec["valores"], spec["max"], spec.get("fallos") or {}
     dec = (r.get("decision") or "").strip()
     cod = (r.get("fallo") or "").strip().upper()
@@ -367,7 +367,7 @@ def apply_rows(ps, rows, args, rules=()):
         if code not in cache:
             cache[code] = json.load(open(os.path.join(jdir(ps), code + ".json"), encoding="utf-8"))
         cur = next(c for c in cache[code]["checks"] if c["id"] == cid)
-        res = plan_row(r, specs[cid], cur, True)
+        res = plan_row(r, specs[cid], cur)
         if isinstance(res, str):
             errors.append("%s: %s" % (tag, res))
         else:
@@ -703,7 +703,7 @@ def ruling_file(ps, args):
 
 def write_rules(ps, rules, who, dec_file):
     """General rulings from the cases, into the TA's rulings file."""
-    local = [(x["check"], "%s [%s]: %s" % (x["check"], x["tipo"], x["text"])) for x in rules]
+    local = ["%s [%s]: %s" % (x["check"], x["tipo"], x["text"]) for x in rules]
     today = datetime.date.today().isoformat()
     if local:
         dec_file = dec_file or os.path.join(out_dir(ps), "decisiones.md")
@@ -712,7 +712,7 @@ def write_rules(ps, rules, who, dec_file):
             if new_file:
                 fh.write("# Decisiones\n")
             fh.write("\n## General rulings from the review by cases, %s%s\n\n" % (today, " (%s)" % who if who else ""))
-            for c, t in local:
+            for t in local:
                 fh.write("- %s\n" % t)
         print("%d general ruling(s) added to %s" % (len(local), os.path.relpath(dec_file, ps)))
 
@@ -832,7 +832,7 @@ def aplicar_copias(ps, args):
         return
     folder = out_dir(ps)
 
-    def load_csv(name, cols):
+    def load_csv(name):
         p = os.path.join(folder, name)
         return [x for x in read_csv(p)] if os.path.exists(p) else []
 
@@ -843,8 +843,8 @@ def aplicar_copias(ps, args):
             w.writerows(rows)
 
     touched = {groups[c] for c, _ in ok_rows + no_rows}
-    cop = [x for x in load_csv("copias.csv", None) if x.get("grupo") not in touched]
-    avi = [x for x in load_csv("aviso_ia.csv", None) if x.get("grupo") not in touched]
+    cop = [x for x in load_csv("copias.csv") if x.get("grupo") not in touched]
+    avi = [x for x in load_csv("aviso_ia.csv") if x.get("grupo") not in touched]
     for code, r in ok_rows:
         g, kind = groups[code], r["tipo"].strip().upper()
         if kind == "AVISO_IA":

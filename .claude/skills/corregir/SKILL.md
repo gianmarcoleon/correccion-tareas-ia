@@ -198,7 +198,7 @@ the user chooses later.
   argument only. If the session ends before step 1, ask again.
 - With e-mailed submissions accepted (section 4), ask for that folder's path the same way.
 - `criterios.md` CHECK because only `criterios.docx` is there: offer to convert it (guide, "The
-  folder").
+  workspace and the task folder", row `criterios.md`).
 
 ## 4. The settings (d)
 

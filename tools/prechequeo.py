@@ -33,7 +33,6 @@ text of anonimizadas/ is read, never entregas/ or estudiantes/.
 """
 import csv
 import json
-import os
 import re
 import site
 import sys
@@ -110,7 +109,6 @@ def check_item(item, pages, found_numbers):
     weak = near is None and any(float(w).is_integer() and abs(w) < 10 for w in wants)
     hits = []
     for p, text in pages.items():
-        flat = re.sub(r"\s+", " ", text)
         for vals, a, b in found_numbers[p]:
             if not any(close(v, w, 0 if weak else tol_rel, 0 if weak else tol_abs) for v in vals for w in wants):
                 continue

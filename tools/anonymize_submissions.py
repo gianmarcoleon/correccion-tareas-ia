@@ -16,10 +16,9 @@ group, and the copies keep their content (names included).
                 is the same, so the rest of the procedure does not change.
                 The choice is the TA's: the script never picks one. It is written to
                 anonimizadas/modo.json and every later run keeps it. Without a flag, a
-                folder that already has a modo.json uses it; a folder with copies and no
-                modo.json (made before this option existed) counts as --anonimizar; an
-                empty folder stops and asks. To switch route in a folder with copies,
-                run with --again (all copies redone, same codes) or --all.
+                folder that already has a modo.json uses it; a folder without one stops
+                and asks. To switch route in a folder with copies, run with --again (all
+                copies redone, same codes) or --all.
 
   <task folder>   the problem set's folder, normally "." (run from inside it). Submissions
                 are read from <task folder>/entregas/ (PDF or .docx, converted to PDF
@@ -660,8 +659,7 @@ MODE_FILE = 'modo.json'
 
 
 def read_mode(out_dir):
-    """True (anonymized), False (coded only) or None (not decided yet) for this folder.
-    A folder with copies and no modo.json predates the option: it was anonymized."""
+    """True (anonymized), False (coded only) or None (not decided yet) for this folder."""
     path = os.path.join(out_dir, MODE_FILE)
     if os.path.exists(path):
         try:
@@ -671,8 +669,6 @@ def read_mode(out_dir):
             print('FIX: anonimizadas/%s is damaged. Delete it and run again with --anonimizar or'
                   ' --sin-anonimizar.' % MODE_FILE)
             sys.exit(1)
-    if os.path.isdir(out_dir) and any(re.fullmatch(r'G\d+\.pdf', f) for f in os.listdir(out_dir)):
-        return True
     return None
 
 
@@ -882,23 +878,19 @@ def group_of(path, students, groups):
 
 AUTO_SOURCES = {'', 'nombres', 'etiqueta', 'nombres y etiqueta'}
 NO_REASON = 'a mano (sin motivo)'
-OLD_MANUAL = 'grupos_manual.csv'                # the separate file of earlier versions
 
 
 def write_groups(rows, out_dir, students, groups, ent, has_name=lambda s: False):
     """grupos.csv next to the copies: code -> seminar group and its source (no names in it).
     A group a person decided is kept on every run: its fuente is "a mano: <who and why>",
     or "a mano (sin motivo)" when only the group was changed. Delete the file to have every
-    group worked out again. A separate manual file of an earlier version is merged in once."""
+    group worked out again."""
     table_path = os.path.join(out_dir, 'grupos.csv')
-    written, legacy = {}, {}
+    written = {}
     if os.path.exists(table_path):
         with open(table_path, encoding='utf-8-sig', newline='') as fh:
             written = {r['codigo'].strip(): ((r.get('grupo') or '').strip(), (r.get('fuente') or '').strip())
                        for r in csv.DictReader(fh)}
-    if os.path.exists(os.path.join(out_dir, OLD_MANUAL)):
-        with open(os.path.join(out_dir, OLD_MANUAL), encoding='utf-8-sig', newline='') as fh:
-            legacy = {r['codigo'].strip(): (r.get('grupo') or '').strip() for r in csv.DictReader(fh)}
     table = []
     for code, f in sorted(rows):
         auto, by_names, by_label, n = group_of(os.path.join(ent, f), students, groups)
@@ -908,8 +900,6 @@ def write_groups(rows, out_dir, students, groups, ent, has_name=lambda s: False)
         g0, s0 = written.get(code, ('', ''))
         if g0 and s0 not in AUTO_SOURCES:      # a person's decision, with its reason
             g, src = g0, s0
-        elif legacy.get(code):
-            g, src = legacy[code], 'a mano: ' + OLD_MANUAL
         elif g0 and g0 != auto:                # changed by hand, no reason given
             g, src = g0, NO_REASON
         else:
@@ -932,9 +922,6 @@ def write_groups(rows, out_dir, students, groups, ent, has_name=lambda s: False)
                 '  same group as another code' if seen[g] > 1 else '')
         print('%-4s  %-8s  %-18s  %-8s  %-16s  %-8s%s' % (code, g or '-', shown(code, src)[:18], by_names or '-',
                                                         n, by_label or '-', note))
-    if legacy:
-        print('%s merged into grupos.csv (fuente "a mano: %s"): write each reason in fuente, '
-              'then delete %s' % (OLD_MANUAL, OLD_MANUAL, OLD_MANUAL))
     if named:
         print('FIX: the fuente of %s seems to contain a student\'s name: rewrite it without names'
               % ', '.join(sorted(named)))

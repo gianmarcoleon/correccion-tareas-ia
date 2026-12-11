@@ -106,7 +106,7 @@ To see the whole flow on invented data before using real submissions, run the ex
 | 0. Start-up | session asks, TA answers | `/corregir`: the task folder (`nueva_tarea.py`), the missing files (`arranque.py`) and the settings, written into the task's `politicas.md` |
 | 1. Import | session | `anonymize_submissions.py --from <folder>` brings the Moodle download (or e-mailed files) into `entregas/`, without duplicates |
 | 2. Code, and anonymize if chosen | session, then TA | Coded copies in `anonimizadas/`, each with its group. The TA chooses, once, between anonymizing and the direct route, and confirms the groups the names could not settle |
-| 3. Rubric | session drafts, TA confirms | `correccion/rubrica.json` and an audit of the criteria (`correccion/auditoria.md`): what is ambiguous, what is expensive to grade |
+| 3. Rubric | session drafts, TA confirms | `rubrica.json` and an audit of the criteria (`correccion/auditoria.md`): what is ambiguous, what is expensive to grade |
 | 4. Pilot | session grades 8 to 10 copies, TA rules | Rulings in `correccion/decisiones.md`; the rubric adjusted, then frozen |
 | 5. First pass | session | One `sonnet_grader` per copy, in waves that can be resumed; numeric pre-check, omission check, similarity and AI signals |
 | 6. TA review and second pass | TA, then session | The TA answers the flags, on screen or in tables (`revision_ta.py`); `sonnet_final` reapplies the rulings where needed, or the pass is skipped |
@@ -120,10 +120,10 @@ must ask for, on screen. The grades the AI produces are drafts until a person ha
 
 `tools/moodle.py` writes into `final/moodle/`:
 
-- the **offline grading worksheet** (`hoja_calificaciones.csv`), downloaded from the assignment with
-  "Hoja de calificaciones fuera de línea" (offline grading worksheet) turned on. The tool fills the grade
-  and feedback columns and keeps the rest of the file, including its headers, as Moodle wrote it. It
-  checks the assignment's maximum grade against your scale.
+- the **offline grading worksheet** (`calificaciones.csv`), from the one downloaded from the assignment
+  (`hoja_calificaciones.csv`) with "Hoja de calificaciones fuera de línea" (offline grading worksheet)
+  turned on. The tool fills the grade column and keeps the rest of the file, including its headers, as
+  Moodle wrote it. It checks the assignment's maximum grade against your scale.
 - the **feedback ZIPs** for "Archivos de retroalimentación" (feedback files): one folder per student or
   group, named the way Moodle's own download names them, each with the commented PDF. Large classes are
   split into several ZIPs under the upload limit (500 MB by default), never splitting a group. A small

@@ -136,7 +136,7 @@ def score(cont, run):
 def ai_markers(pages):
     """(points, description, pages) of chatbot traces in the typed text."""
     pts, found, where = 0, [], set()
-    for kind, rows, w in (("strong", STRONG, 3), ("weak", WEAK, 1)):
+    for rows, w in ((STRONG, 3), (WEAK, 1)):
         for label, rx, fl in rows:
             n, pp = 0, []
             for p, t in pages.items():
@@ -216,7 +216,7 @@ def main():
     common = {h for h, n in df.items() if n > max(COMMON[0], COMMON[1] * len(corpus))} | skip
     ref_all = set().union(*refs.values()) if refs else set()
 
-    result, rows = {}, []
+    result = {}
     for code in mine:
         c = corpus[code]
         own = c["set"] - common

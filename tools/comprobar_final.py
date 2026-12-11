@@ -110,7 +110,7 @@ def main():
         return
     ps = os.path.abspath(sys.argv[1])
     ent, anon, corr, final = (os.path.join(ps, d) for d in ("entregas", "anonimizadas", "correccion", "final"))
-    ag = os.path.join(final, "moodle")
+    moodle_dir = os.path.join(final, "moodle")
 
     # What is graded: the copies of the rubric's seminars (all of them if it names none).
     seminars = ()
@@ -214,7 +214,7 @@ def main():
         if not json.load(open(os.path.join(anon, "modo.json"), encoding="utf-8")).get("anonimizar", True):
             route = "coded copies, NOT anonymized"
     except Exception:
-        pass                                                     # no file: an older folder, anonymized
+        pass                                                     # no modo.json: shown as anonymized
     if fitz is None:
         report("CHECK", "6 originals: PyMuPDF not found, not checked")
     else:
@@ -272,8 +272,8 @@ def main():
                not_late and "halved but not late in Moodle: confirm: " + listing(not_late))
 
     # 8 Moodle files
-    out_csv = os.path.join(ag, "calificaciones.csv")
-    zips = sorted(glob.glob(os.path.join(ag, "retroalimentacion_*.zip")))
+    out_csv = os.path.join(moodle_dir, "calificaciones.csv")
+    zips = sorted(glob.glob(os.path.join(moodle_dir, "retroalimentacion_*.zip")))
     if not os.path.exists(out_csv) and not zips:
         report("CHECK", "8 Moodle: final/moodle/ not written yet (run tools/moodle.py)")
     else:

@@ -1,5 +1,5 @@
 """
-curso.json, the student ID pattern, Moodle's English column titles the workspace fallback of curso.json and the start-up check of a task folder.
+curso.json, the student ID pattern, Moodle's English column titles, the workspace fallback of curso.json and the start-up check of a task folder.
 
     python -I tests/test_curso.py
 
@@ -21,7 +21,6 @@ TOOLS = os.path.join(HERE, "..", "tools")
 sys.path.insert(0, TOOLS)
 import curso
 import anonymize_submissions as anon
-import arranque
 
 failures = []
 
@@ -167,18 +166,15 @@ def test_moodle_english(tmp):
 
 
 def test_policies(tmp):
-    """A task's own politicas.md is the one used: no shared ../politicas.md is read or copied."""
+    """arranque.py counts the blank items of the task's politicas.md and runs only in a task folder."""
     task = os.path.join(WS, "tareas", "alone")
     write(os.path.join(task, "politicas.md"), "# Policies\n\n- Deadline: Friday\n- Tone:\n")
-    write(os.path.join(WS, "tareas", "politicas.md"), "# Shared\n\n- Deadline: Monday\n")
     code, out = run(os.path.join(WS_TOOLS, "arranque.py"), task)
     line = [x for x in out.splitlines() if "politicas.md" in x]
     check("arranque.py: the task's own politicas.md, 1 item blank",
           code == 0 and line and line[0].split()[0] == "CHECK" and "1 items still blank" in line[0])
-    check("arranque.py: a ../politicas.md is not copied in",
+    check("arranque.py writes nothing into politicas.md",
           open(os.path.join(task, "politicas.md"), encoding="utf-8").read() == "# Policies\n\n- Deadline: Friday\n- Tone:\n")
-    check("arranque.py no longer has the sync", not hasattr(arranque, "sync_policies"))
-    os.remove(os.path.join(WS, "tareas", "politicas.md"))
     code, out = run(os.path.join(WS_TOOLS, "arranque.py"), os.path.join(tmp, "outside"))
     check("arranque.py stops on a folder outside tareas/", code == 1 and "not a task folder" in out)
     code, out = run(os.path.join(WS_TOOLS, "arranque.py"), WS)

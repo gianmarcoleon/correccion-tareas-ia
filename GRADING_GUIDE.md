@@ -308,9 +308,8 @@ The choice goes to the scripts as `--anonimizar` (route A) or
 `--sin-anonimizar` (route B) and is written in `anonimizadas/modo.json`. Every
 later run keeps it, and a run with the other flag stops. To change route in a
 folder that has copies, run with `--again` (every copy redone, same codes) or
-`--all` (new codes); it is worth doing only before the pilot. A folder made
-before this option existed counts as route A. The folder keeps the name
-`anonimizadas/` on route B so that every tool works unchanged.
+`--all` (new codes); it is worth doing only before the pilot. The folder keeps
+the name `anonimizadas/` on route B so that every tool works unchanged.
 
 ### 1. Collect
 
@@ -327,7 +326,7 @@ python -I ../../tools/anonymize_submissions.py . --from <folder> <route>
 command also codes the copies, which is why it needs the route. The first
 command changes nothing and does not need one.
 
-The first command changes nothing. It reports which files are already in
+The first command reports which files are already in
 `entregas/`, either as the same file or as the same text under another name.
 It also reports, by code only, copies that name two or more of the same
 roster students. One shared student is almost always a common first name read
@@ -555,7 +554,8 @@ The fields:
   allowed for a mistake no code describes, and then the grader writes the comment
   itself. A code's value must be one of the check's `valores`. The session writes
   the bank from the solution and the criteria; **you** confirm or change it in the
-  audit (below) and again after the pilot. Checks with no `fallos` work as before.
+  audit (below) and again after the pilot. A check with no `fallos` gets the
+  grader's own comment.
 - `numerico` (on a check) lists the numbers a correct answer contains, for
   `tools/prechequeo.py`: `etiqueta`, `valor` (or `valores`, for alternative routes),
   optionally `tol_rel`, `tol_abs` and `cerca` (a regular expression that must
@@ -869,7 +869,7 @@ back often adds up its own points wrongly; the files are right.
 
 #### Copy and AI signals (scripts)
 
-The graders no longer score these. Two scripts do, on the typed text of the
+The graders do not score these. Two scripts do, on the typed text of the
 copies, and `finish_grading.py` reads their result:
 
 | Script | What it measures |
@@ -878,7 +878,7 @@ copies, and `finish_grading.py` reads their result:
 | `tools/similitud.py` | `solucionario`: the share of the copy's 6-word sequences that appear in the solution or a past solution, and the longest stretch copied. `ia`: raw chatbot formatting pasted into the text (`**bold**`, `###`, LaTeX source, emoji ticks), stock chatbot phrases, equation debris. Pairs of copies that share word sequences nobody else has. Statement text and sequences used by many copies are ignored. |
 
 Each suspicion is scored 0 to 3 (1 weak, 2 moderate, 3 strong) with the pages and the
-evidence, exactly as before, in `correccion/similitud.md` and in `resumen.md`. `notas.csv`
+evidence, in `correccion/similitud.md` and in `resumen.md`. `notas.csv`
 gets `sosp_solucionario`, `sosp_ia` and `pares_similares`. A copy with almost no typed
 text scores 0 with "not measured": the script cannot see handwriting or pictures. The
 signals never change a grade and never appear in a comment to students. They are leads
@@ -1069,10 +1069,9 @@ The TA fills in `decision` (a score, `full`, `half`, `none`, or `ok` to keep the
 decision is left pending. The script checks every row against the rubric, writes nothing if one row is
 wrong, keeps a backup, adds the call to the table of calls in `decisiones.md` (so a rerun keeps it) and logs
 it in `correccion/revision_ta_log.csv`. With teaching assistants, each one's seminars come from
-`correccion/tas.csv` (columns `ta`, `seminarios`). Copies the TA (with teaching assistants, they and the
-instructor) agree are plainly copied are listed in
-`correccion/mitad.csv` (columns `grupo`, `mensaje`): they keep their points, the grade is half, and the note
-says so with the message.
+`correccion/tas.csv` (columns `ta`, `seminarios`). Copies the TA decides are plainly copied and keep only half
+of their grade are listed in `correccion/mitad.csv` (columns `grupo`, `mensaje`): they keep their points,
+and the grade is half, in the note on page 1 (which says so with the message) and in the worksheet (step 8).
 
 The session then writes `correccion/informe.md` for you, in English:
 
@@ -1131,8 +1130,8 @@ groups.
    file as `estudiantes/hoja_calificaciones.csv` without opening it in the
    session. It has every student's name. If the course names its groups with
    letters (101A…), run `python -I ../../tools/hoja_grupos.py .` (a dry run that
-   prints the mapping, A = G1, B = G2…; confirm it with the instructor, then add
-   `--write`; another numbering goes in a file given with `--mapa`). It
+   prints the mapping, A = G1, B = G2…; confirm it with the TA (item "Mapping" of
+   `politicas.md`), then add `--write`; another numbering goes in a file given with `--mapa`). It
    rewrites the Grupo column of the worksheet and the class list as S101 G1 and
    keeps the originals.
 2. Check that the item "Individual or group assignment" of `politicas.md`
@@ -1186,10 +1185,8 @@ Options:
 - `--moodle-zip <file>`: a "Descargar todas las entregas" ZIP, to cross-check
   the group ids.
 
-Copies the TAs and the instructor agree are plainly copied are listed in
-`correccion/mitad.csv` (columns `grupo`, `mensaje`) and keep half of their
-grade, in the worksheet and in the note on page 1 (`finish_grading.py` reads
-the same file).
+The groups in `correccion/mitad.csv` (step 7) get half of their grade in the
+worksheet, as in the note on page 1.
 
 The first command is a dry run. It prints counts per seminar, the rows it
 would fill, the rows it would leave blank and why, and the size of the ZIPs.
@@ -1379,10 +1376,7 @@ newest session unless you add `--todas`.
 
 `anonimizadas/grupos.csv` keeps every group a person decided (`fuente`
 starting with `a mano`), so a later run, even with a different roster,
-cannot change it. Delete the file to have every group worked out again. A
-separate `grupos_manual.csv` from an earlier version is merged in once, with
-`fuente` "a mano: grupos_manual.csv". Replace that with the real reason, then
-delete the old file.
+cannot change it. Delete the file to have every group worked out again.
 
 ### A file that leaves `entregas/`
 
@@ -1390,7 +1384,7 @@ The key links each code to a file name. If a coded file is renamed or moved
 out and a new file with the same name arrives, the new file would take the
 old code, and the notes of one group would land on another group's work. In
 the course where this was developed that happened once, with a file of the same
-common name from another group. The anonymizer now stops when a coded file is gone, and holds back an incoming
+common name from another group. The anonymizer stops when a coded file is gone, and holds back an incoming
 file with a coded file's name. `comprobar_final.py` compares every original
 with its copy before the upload.
 

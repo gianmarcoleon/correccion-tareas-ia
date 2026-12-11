@@ -238,8 +238,6 @@ def main():
     # graders' messages with the folder's path as Python sees it, without resolving links.
     W = os.path.join(os.path.realpath(os.path.dirname(W)), os.path.basename(W))
     flag = "--anonimizar" if route == "A" else "--sin-anonimizar"
-    moodle = "moodle.py"
-    out_moodle = "moodle"
 
     title("Build the test workspace")
     P = build(W, route, alone)
@@ -357,17 +355,17 @@ def main():
         ["tools/finish_grading.py", ".", "rubrica.json", "--out", "correccion"], isolated=False)
     run(P, "Step 7: the notes onto the originals", ["tools/notas_a_originales.py", "."])
     # ---- step 8
-    run(P, "Step 8: Moodle upload, dry run (%s)" % moodle,
-        ["tools/" + moodle, ".", "--grupos", "grupos_moodle.txt", "--prueba", "S101 G1"])
+    run(P, "Step 8: Moodle upload, dry run (moodle.py)",
+        ["tools/moodle.py", ".", "--grupos", "grupos_moodle.txt", "--prueba", "S101 G1"])
     run(P, "Step 8: Moodle upload, write the worksheet and the ZIPs",
-        ["tools/" + moodle, ".", "--grupos", "grupos_moodle.txt", "--prueba", "S101 G1", "--write"])
-    out = run(P, "Step 8: the check before the upload", ["tools/comprobar_final.py", "."], must_not=r"NOT READY")
+        ["tools/moodle.py", ".", "--grupos", "grupos_moodle.txt", "--prueba", "S101 G1", "--write"])
+    run(P, "Step 8: the check before the upload", ["tools/comprobar_final.py", "."], must_not=r"NOT READY")
     print("\n" + "=" * 100)
     print("DONE: every step ran (route %s, %s, %s). The task folder is %s" % (
         route, "with a second pass" if second else "second pass skipped",
         "one person grading alone" if alone else "two TAs", P))
     print("Look at correccion/resumen.md, correccion/notas.csv and correccion/*_comentado.pdf there;")
-    print("final/%s/ holds what would be uploaded to Moodle (invented names only)." % out_moodle)
+    print("final/moodle/ holds what would be uploaded to Moodle (invented names only).")
 
 
 if __name__ == "__main__":

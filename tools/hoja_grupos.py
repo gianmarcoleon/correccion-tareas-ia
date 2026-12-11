@@ -7,9 +7,9 @@ other tool uses ("S101 G1"), in the grading worksheet and in the class list.
 Some courses name their groups with a letter instead of a number: the Grupo (Group) column of
 Moodle's grading worksheet says 101A, 101B… and the class list says "12345-Seminar 101, 101A".
 Every tool here expects "S101 G1". With no option the script applies the rule A = G1, B = G2,
-C = G3… inside each seminar. That rule is an assumption: confirm it with the professor before you
-use it (the guide's start-up message asks for it). If the course numbers its groups another way,
-give the real mapping in a file:
+C = G3… inside each seminar. That rule is an assumption: confirm it with the user before you
+use it (item "Mapping" of politicas.md; guide, step 8). If the course numbers its groups another
+way, give the real mapping in a file:
 
     --mapa letras.csv    columns: letra (101A), grupo (S101 G3). Letters not listed use the rule.
 
