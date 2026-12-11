@@ -4,6 +4,9 @@
       "Read(**/entregas/**)",
       "Read(**/estudiantes/**)",
       "Read(**/final/**)",
+      "Read(**/entregas)",
+      "Read(**/estudiantes)",
+      "Read(**/final)",
       "Edit(**/entregas/**)",
       "Edit(**/estudiantes/**)",
       "Edit(**/final/**)",
@@ -15,6 +18,19 @@
       "PowerShell(*estudiantes*)",
       "PowerShell(*final/*)",
       "PowerShell(*final\\*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Glob|Grep|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(command -v python3 || command -v python)\" -I \"$CLAUDE_PROJECT_DIR/tools/guardia.py\""
+          }
+        ]
+      }
     ]
   }
 }
