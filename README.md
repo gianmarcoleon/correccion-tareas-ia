@@ -195,6 +195,7 @@ The procedure was written in Spanish and the file names stayed in Spanish:
 
 ```
 ├── README.md           this page
+├── LICENSE             MIT
 ├── TA_START.md         one-page start for teaching assistants
 ├── GRADING_GUIDE.md    the full procedure
 ├── ARRANQUE.md         what the session asks for at start-up
@@ -211,7 +212,7 @@ The procedure was written in Spanish and the file names stayed in Spanish:
 
 ## License
 
-[to be decided]
+MIT: see [LICENSE](LICENSE). The example in `ejemplo/` is invented; it may be reused under the same terms.
 
 ## Resumen en castellano
 
