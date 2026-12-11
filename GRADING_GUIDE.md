@@ -182,8 +182,8 @@ The rules in `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` are instructions. The
 model follows them, but nothing forces it to. In Claude Code,
 `.claude/settings.json` adds a block: Claude cannot open files in the three
 folders of any task with its own tools, and it refuses any shell command that
-names them. (So a task's name must not contain `entregas` or `estudiantes`, or
-end in `final`.) The block has three limits:
+names them. (So a task's name must not contain `entregas`, `estudiantes` or
+`final`; `nueva_tarea.py` refuses such names.) The block has three limits:
 
 - it applies only when the session starts in the workspace;
 - it cannot stop a program the session writes and runs, which is also how the

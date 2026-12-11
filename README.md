@@ -159,8 +159,8 @@ reverses each one. Every grade is a draft until the TA has gone through the flag
 ### Limits
 
 - The settings block works only when the Claude Code session starts in the workspace. Started in a task
-  folder or in a folder above, the session loads none of it. A task's name must not contain `entregas` or
-  `estudiantes`, or end in `final`, since the block refuses every command that names them.
+  folder or in a folder above, the session loads none of it. A task's name must not contain `entregas`,
+  `estudiantes` or `final` (`nueva_tarea.py` refuses such names), since the block refuses every command that names them.
 - It cannot stop a program the session writes and runs, which is also how the six scripts read the
   folders. The rules are instructions the model follows, not a sandbox. On Windows nothing blocks access
   at the operating-system level.
