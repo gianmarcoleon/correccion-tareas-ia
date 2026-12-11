@@ -1,0 +1,3 @@
+grupo,tipo,bloque,evidencia
+S102 G1,COPIA,ej1,"similitud.py: solucionario (parts 1a and 1c on page 2 follow the official solution word for word)"
+S102 G1,AVISO_IA,,"similitud.py: ia 3 (chatbot phrase, **bold**, LaTeX source on page 2, part 1b); the grader noted text addressed to a user on page 2"

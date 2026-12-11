@@ -1,0 +1,80 @@
+{
+  "tarea": "Tarea de ejemplo (inventada)",
+  "seminarios": ["S101", "S102"],
+  "comentarios": {"idioma": "es", "tratamiento": "ustedes"},
+  "imagenes": {"detalles": "auto", "max_detalles_por_copia": 6},
+  "bloques": [
+    {"id": "comp", "nombre": "Completitud", "peso": 1,
+     "checks": [
+       {"id": "comp.1", "max": 0.5, "valores": [0, 0.25, 0.5], "ejercicio": "ej1",
+        "que": "Ejercicio 1: apartados a-c respondidos",
+        "fallos": {"OK": {"texto": "Ejercicio completo."},
+                   "PARCIAL": {"puntos": 0.25, "texto": "Falta un apartado del ejercicio."},
+                   "NADA": {"puntos": 0, "texto": "El ejercicio no se ha entregado."}}},
+       {"id": "comp.2", "max": 0.5, "valores": [0, 0.25, 0.5], "ejercicio": "ej2",
+        "que": "Ejercicio 2: apartados a-c respondidos",
+        "fallos": {"OK": {"texto": "Ejercicio completo."},
+                   "PARCIAL": {"puntos": 0.25, "texto": "Falta un apartado del ejercicio."},
+                   "NADA": {"puntos": 0, "texto": "El ejercicio no se ha entregado."}}}
+     ]},
+    {"id": "ej1", "nombre": "Ejercicio 1", "peso": 1, "encabezado": "ejercicio\\s*1\\b",
+     "checks": [
+       {"id": "1a", "max": 1.5, "valores": [0, 0.75, 1.5], "apartados": ["a"],
+        "que": "Apartado a: P* = 30 y Q* = 60",
+        "numerico": [{"etiqueta": "P*", "valor": 30, "cerca": "P|precio"},
+                     {"etiqueta": "Q*", "valor": 60, "cerca": "Q|cantidad"}],
+        "fallos": {"OK": {"texto": "Correcto."},
+                   "CALCULO": {"puntos": 0.75, "texto": "El planteamiento es correcto, pero hay un error al despejar el precio o la cantidad."},
+                   "NADA": {"puntos": 0, "texto": "No se calcula el equilibrio."}}},
+       {"id": "1b", "max": 1, "valores": [0, 0.5, 1], "apartados": ["b"],
+        "que": "Apartado b: e = -1 en el equilibrio, demanda de elasticidad unitaria",
+        "numerico": [{"etiqueta": "elasticidad", "valores": [-1, 1], "cerca": "elastic|e ="}],
+        "fallos": {"OK": {"texto": "Correcto."},
+                   "INTERPRETA": {"puntos": 0.5, "texto": "El cálculo es correcto, pero falta interpretar el resultado: con |e| = 1 la demanda tiene elasticidad unitaria."},
+                   "CALCULO": {"puntos": 0.5, "texto": "La interpretación es razonable, pero el valor de la elasticidad no es correcto."},
+                   "NADA": {"puntos": 0, "texto": "No se calcula la elasticidad."}}},
+       {"id": "1c", "max": 1.5, "valores": [0, 0.75, 1.5], "apartados": ["c"],
+        "que": "Apartado c: EC = 900 y EP = 600",
+        "numerico": [{"etiqueta": "EC", "valor": 900}, {"etiqueta": "EP", "valor": 600}],
+        "fallos": {"OK": {"texto": "Correcto."},
+                   "UNO": {"puntos": 0.75, "texto": "Solo uno de los dos excedentes es correcto."},
+                   "NADA": {"puntos": 0, "texto": "No se calculan los excedentes."}}}
+     ]},
+    {"id": "ej2", "nombre": "Ejercicio 2", "peso": 1, "encabezado": "ejercicio\\s*2\\b",
+     "checks": [
+       {"id": "2a", "max": 2, "valores": [0, 1, 2], "apartados": ["a"],
+        "que": "Apartado a: Pc = 33, Pp = 28 y Q = 54",
+        "numerico": [{"etiqueta": "Pc", "valor": 33}, {"etiqueta": "Pp", "valor": 28},
+                     {"etiqueta": "Q con impuesto", "valor": 54}],
+        "fallos": {"OK": {"texto": "Correcto."},
+                   "PRECIOS": {"puntos": 1, "texto": "La cantidad es correcta, pero no se distingue el precio que pagan los consumidores del que reciben los productores."},
+                   "NADA": {"puntos": 0, "texto": "No se calcula el nuevo equilibrio."}}},
+       {"id": "2b", "max": 1.5, "valores": [0, 0.75, 1.5], "apartados": ["b"],
+        "que": "Apartado b: consumidores 3 (60 %), productores 2 (40 %); recaudación 270",
+        "numerico": [{"etiqueta": "recaudación", "valor": 270},
+                     {"etiqueta": "carga de los consumidores", "valor": 3, "cerca": "consumidor"},
+                     {"etiqueta": "carga de los productores", "valor": 2, "cerca": "productor"}],
+        "fallos": {"OK": {"texto": "Correcto."},
+                   "REPARTO": {"puntos": 0.75, "texto": "La recaudación es correcta, pero no el reparto de la carga del impuesto: no depende de quién lo paga legalmente, sino de las pendientes de la oferta y la demanda."},
+                   "RECAUDACION": {"puntos": 0.75, "texto": "El reparto de la carga es correcto, pero la recaudación no."},
+                   "NADA": {"puntos": 0, "texto": "No se analiza la incidencia del impuesto."}}},
+       {"id": "2c", "max": 1.5, "valores": [0, 0.75, 1.5], "apartados": ["c"],
+        "que": "Apartado c: PIE = 15 y gráfico con la demanda, las dos ofertas y el triángulo señalado",
+        "numerico": [{"etiqueta": "PIE", "valor": 15, "cerca": "PIE|pérdida|perdida"}],
+        "fallos": {"OK": {"texto": "Correcto."},
+                   "GRAFICO": {"puntos": 0.75, "texto": "El valor de la pérdida es correcto, pero el gráfico no señala el triángulo de la pérdida o le faltan los rótulos."},
+                   "VALOR": {"puntos": 0.75, "texto": "El gráfico es correcto, pero el valor de la pérdida irrecuperable no."},
+                   "NADA": {"puntos": 0, "texto": "No se calcula ni se representa la pérdida irrecuperable de eficiencia."}}}
+     ]}
+  ],
+  "casos": [
+    "1b: |e| = 1 (in absolute value) instead of e = -1 earns full marks.",
+    "1c and 2c: amounts written without the currency, or in 'unidades monetarias', earn full marks.",
+    "2a: a group that writes the tax on the demand side (Pc = Pp + 5) and reaches the same prices earns full marks."
+  ],
+  "notas": [
+    "This is the invented example of the template: every group, name and number in it is fictitious.",
+    "2c: the graph is drawn by the group; judge it against its own drawing, not against the solution's picture. A graph without the shaded triangle or without labels is code GRAFICO.",
+    "An error carried from one part to the next is penalised only where it was made (criterios.md)."
+  ]
+}

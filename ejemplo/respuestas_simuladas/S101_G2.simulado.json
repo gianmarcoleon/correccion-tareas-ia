@@ -1,0 +1,122 @@
+{
+ "codigo": "GXX",
+ "checks": [
+  {
+   "id": "comp.1",
+   "puntos": 0.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "Page 2 answers parts a, b and c of exercise 1.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "comp.2",
+   "puntos": 0.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 3,
+   "evidencia": "Page 3 answers parts a, b and c of exercise 2, with a graph.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    3
+   ]
+  },
+  {
+   "id": "1a",
+   "puntos": 1.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "120 - 2P = 3P - 30, 5P = 150, P = 30 and Q = 60.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "1b",
+   "puntos": 0.5,
+   "fallo": "INTERPRETA",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "Only the calculation e = -2 x 30/60 = -1; no interpretation of the value.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "1c",
+   "puntos": 0.75,
+   "fallo": "UNO",
+   "detalle": "La oferta corta el eje de precios en P = 10, así que EP = ½·(30 - 10)·60 = 600.",
+   "pagina": 2,
+   "evidencia": "EC = 900 right; EP computed as 1/2 x 30 x 60 = 900, taking the supply from the origin.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "2a",
+   "puntos": 1,
+   "fallo": "PRECIOS",
+   "detalle": "Los productores reciben Pp = 33 - 5 = 28.",
+   "pagina": 3,
+   "evidencia": "Q = 54 right, but gives a single 'precio de equilibrio' of 33 and no producer price.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    3
+   ]
+  },
+  {
+   "id": "2b",
+   "puntos": 0.75,
+   "fallo": "REPARTO",
+   "detalle": "Los consumidores soportan 3 euros por unidad (60 %) y los productores 2 (40 %).",
+   "pagina": 3,
+   "evidencia": "Revenue 270 right; says producers bear the whole tax because they pay it.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    3
+   ]
+  },
+  {
+   "id": "2c",
+   "puntos": 0.75,
+   "fallo": "GRAFICO",
+   "detalle": "",
+   "pagina": 3,
+   "evidencia": "PIE = 1/2 x 5 x 6 = 15 right. Picture on page 3 (Página 3 · imagen 1): three lines, no labels, no triangle marked.",
+   "revisar": true,
+   "motivo_revisar": "GRÁFICO: the curves are right but unlabelled and the triangle is not marked; if the TA reads the crossing as marking the loss, it would be 1,5.",
+   "tipo_duda": "GRAFICO",
+   "medio": "imagen",
+   "paginas": [
+    3
+   ]
+  }
+ ],
+ "posible_copia": false,
+ "motivo_copia": "",
+ "observaciones": "",
+ "comentario_general": "Los cálculos del ejercicio 1 son correctos salvo el excedente del productor. En el ejercicio 2 conviene distinguir el precio que pagan los consumidores del que reciben los productores: de ahí sale el reparto del impuesto."
+}

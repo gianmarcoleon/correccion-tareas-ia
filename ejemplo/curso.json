@@ -1,0 +1,5 @@
+{
+  "course_name": "Curso de ejemplo inventado: Microeconomía",
+  "student_id_pattern": "ej\\d{4}",
+  "moodle_zip_limit_mb": 500
+}

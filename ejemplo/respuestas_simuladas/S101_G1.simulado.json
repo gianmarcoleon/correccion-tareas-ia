@@ -1,0 +1,121 @@
+{
+ "codigo": "GXX",
+ "checks": [
+  {
+   "id": "comp.1",
+   "puntos": 0.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "Page 2 answers parts a, b and c of exercise 1.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "comp.2",
+   "puntos": 0.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 3,
+   "evidencia": "Page 3 answers parts a, b and c of exercise 2, with a graph.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    3
+   ]
+  },
+  {
+   "id": "1a",
+   "puntos": 1.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "Sets 120 - 2P = 3P - 30, gets P = 30 and Q = 60, checked on the supply.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "1b",
+   "puntos": 1,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "e = (-2)(30/60) = -1, says unit elasticity and explains spending does not change.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "1c",
+   "puntos": 1.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "EC = 1/2 (60-30) 60 = 900 and EP = 1/2 (30-10) 60 = 600, intercepts 60 and 10 stated.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "2a",
+   "puntos": 2,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 3,
+   "evidencia": "Pp = Pc - 5, solves Pc = 33, Pp = 28 and Q = 54.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    3
+   ]
+  },
+  {
+   "id": "2b",
+   "puntos": 1.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 3,
+   "evidencia": "Consumers +3 (60 %), producers -2 (40 %), revenue 5 x 54 = 270.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    3
+   ]
+  },
+  {
+   "id": "2c",
+   "puntos": 1.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 3,
+   "evidencia": "PIE = 1/2 x 6 x 5 = 15; picture on page 3 (Página 3 · imagen 1) shows D, O, O+t and the shaded triangle labelled.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "imagen",
+   "paginas": [
+    3
+   ]
+  }
+ ],
+ "posible_copia": false,
+ "motivo_copia": "",
+ "observaciones": "",
+ "comentario_general": "Una tarea completa y bien razonada: los dos ejercicios están resueltos con el procedimiento explicado y el gráfico señala la pérdida de eficiencia."
+}

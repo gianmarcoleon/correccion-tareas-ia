@@ -1,0 +1,119 @@
+{
+ "codigo": "GXX",
+ "checks": [
+  {
+   "id": "comp.1",
+   "puntos": 0.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "Page 2 answers parts a, b and c of exercise 1.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "comp.2",
+   "puntos": 0.25,
+   "fallo": "PARCIAL",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "Exercise 2 on page 2 has parts a and b only; part c is missing.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "1a",
+   "puntos": 1.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "Sets demand equal to supply, 5P = 150, P* = 30 and Q* = 60.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "1b",
+   "puntos": 1,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "e = -1 and says the demand has unit elasticity.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "1c",
+   "puntos": 1.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "EC = 1/2 (60-30) 60 = 900 and EP = 1/2 (30-10) 60 = 600.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "2a",
+   "puntos": 2,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "Pp = Pc - 5, Pc = 33, Pp = 28 and Q = 54.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "2b",
+   "puntos": 1.5,
+   "fallo": "OK",
+   "detalle": "",
+   "pagina": 2,
+   "evidencia": "Consumers 3 more (60 %), producers 2 less (40 %), revenue 270.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": [
+    2
+   ]
+  },
+  {
+   "id": "2c",
+   "puntos": 0,
+   "fallo": "NADA",
+   "detalle": "",
+   "pagina": null,
+   "evidencia": "Part c of exercise 2 does not appear anywhere in the two pages.",
+   "revisar": false,
+   "motivo_revisar": "",
+   "medio": "texto",
+   "paginas": []
+  }
+ ],
+ "posible_copia": false,
+ "motivo_copia": "",
+ "observaciones": "Page 2, part 1b: text addressed to a user ('Aquí tienes la solución paso a paso'), markdown asterisks and LaTeX source pasted into the answer.",
+ "comentario_general": "El ejercicio 1 y los dos primeros apartados del ejercicio 2 son correctos. Falta el apartado c del ejercicio 2: la pérdida irrecuperable de eficiencia y su gráfico."
+}
