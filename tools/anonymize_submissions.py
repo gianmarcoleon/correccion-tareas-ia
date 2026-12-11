@@ -8,7 +8,7 @@ group, and the copies keep their content (names included).
                                        [--again | --all]
                                        [--from <folder> [--dry-run]] [--sin-ocr] [roster.csv]
 
-  --anonimizar  the default route: names, IDs and e-mails are removed from the copies.
+  --anonimizar  route A: names, IDs and e-mails are removed from the copies.
   --sin-anonimizar
                 the direct route: copies are coded (G01.pdf ...) but NOT redacted. A
                 grader sees the names and IDs written in them. No OCR, no review files,
