@@ -27,8 +27,31 @@ The session applies them; it does not decide any of them.
 - The message students read when a copy is flagged for AI: "Algunos pasajes de esta entrega parecen escritos con una herramienta de generación automática de texto. No se descuentan puntos, pero el trabajo entregado debe ser propio."
 - Compare with other professors' folders of this same problem set (`similitud.py --con`)? no (there is only one folder).
 
+## Comments students read
+- How to address the group: ustedes.
+- Tone: neutral and explanatory; say why the answer is wrong, never just "mal".
+- Length of a comment on one check: one or two sentences.
+- What a comment on a correct answer says: "Correcto."
+- Words or phrases never to use in comments: "obviamente", "evidentemente", any mention of other groups.
+- Whether a comment may give the right answer: yes, the number or the formula, briefly.
+- The general comment at the end: two sentences, the strongest and the weakest part.
+
+## General grading rules
+- Errors carried forward: penalized only where the error is made; later parts are judged against the group's own numbers.
+- A correct result without the working: half the points of that check.
+- Rounding, units and currency: two decimals are enough; a missing unit costs nothing.
+- Graphs: the deadweight-loss part needs a graph with labelled axes; a described graph gets half.
+- Answers in another order, in another language, or spread over several pages: graded wherever they are.
+- Illegible or cut-off answers: flag for the TA, never 0 without a look.
+- Partial credit by default: only the values in `criterios.md`.
+- Anything the criteria ask for that the question does not: grade what the question asks.
+
 ## Groups named with letters
 - No: the groups are already named S101 G1, S101 G2...
 
 ## Anything else decided for this problem set
 - Route: direct or anonymized, whichever the person trying the example prefers (`ejemplo/probar.py --ruta A` or `--ruta B`).
+
+## Solo para esta carpeta
+- Language of the comments for this folder: Spanish.
+- Group labels in this folder, if they differ from the rest: no, the same as above.

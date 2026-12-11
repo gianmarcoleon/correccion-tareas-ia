@@ -85,6 +85,39 @@ copying, however close it looks. If figures in an answer key are not in the text
 The standard message is the only text about AI or copying that students read; nothing else about it
 goes in a comment.
 
+## Comments students read
+
+The session drafts the rubric's comments from these answers (guide, step 3) and the pilot fine-tunes
+them (step 4). The language goes in "Solo para esta carpeta", at the end, because it may differ by
+folder. The rubric stores the address form in `comentarios.tratamiento` and the words to avoid in
+`comentarios.prohibido`; `finish_grading.py` warns when a comment breaks them.
+
+- How to address the group (Spanish: ustedes, vosotros, tú or usted; English: you):
+- Tone (neutral and brief; explanatory, saying why the answer is wrong; encouraging):
+- Length of a comment on one check (one sentence; up to three):
+- What a comment on a correct answer says (nothing, "Correcto.", a short confirmation):
+- Words or phrases never to use in comments (for example "obviously", references to other groups or years):
+- Whether a comment may give the right answer, or only say what is wrong:
+- The general comment at the end (two or three sentences, or none):
+
+Never in a comment, whatever is decided above: a student's name, anything about copying or AI beyond
+the standard message, other groups' work, last year's solution.
+
+## General grading rules
+
+Rules that hold for every exercise of this problem set. The session writes them into the rubric
+(its codes, `casos` and `notas`), so the graders apply them without flagging; anything that comes
+up later is a ruling in `correccion/decisiones.md` (guide, step 4).
+
+- Errors carried forward (a wrong result used correctly in a later part: penalized once, or in every part):
+- A correct result without the working or the justification the question asks for:
+- Rounding, units and currency (how strict):
+- Graphs (when one is required; axes and labels required or not; a described graph instead of a drawn one):
+- Answers in another order, in another language, or spread over several pages:
+- Illegible or cut-off answers (0, or a flag for the TA):
+- Partial credit by default (only the values in the criteria, or half points where the criteria are silent):
+- Anything the criteria ask for that the question does not (grade what the question asks, or what the criteria ask):
+
 ## Groups named with letters
 
 The tools label groups `S101 G1` (seminar S plus digits, group G plus a number). If the course names

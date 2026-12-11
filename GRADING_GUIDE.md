@@ -530,10 +530,19 @@ Then it runs `python tools/finish_grading.py . rubrica.json --check-rubric`, whi
 checks the rubric itself: allowed values, failure codes and their scores, numeric
 entries and the style of the code texts.
 
+The session takes from `politicas.md` what the TA has already decided: the
+comments' language (section "Solo para esta carpeta"), how to address the group,
+the tone and length, and the words to avoid (section "Comments students read",
+which become `comentarios.idioma`, `tratamiento` and `prohibido`), and the
+general grading rules (section "General grading rules": errors carried forward,
+missing justification, rounding, graphs and the rest), which become failure
+codes, `casos` and `notas`. It asks only about what those sections leave blank,
+and says where a rule of `politicas.md` contradicts `criterios.md`.
+
 **TA:** read the audit and the rubric, and confirm or correct the seminars, the
 weights, the questions to grade, the failure codes and their texts, the cases, the
-copy rule and the notes; describe your comment style. Grading does not start
-before this.
+copy rule and the notes; describe your comment style if `politicas.md` does not.
+Grading does not start before this.
 
 ### 4. Pilot calibration (round 1)
 
