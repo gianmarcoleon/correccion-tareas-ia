@@ -9,11 +9,15 @@ type `/corregir`. It asks which assignment, sets up or resumes its task folder, 
 
 Ask the user every question with the AskUserQuestion tool, as the skill says: every decision the
 guide marks **TA**, and, when `politicas.md` says doubts are answered on screen, every case and
-flag, with the grader's proposal as the recommended option.
+flag, with its page crop and the grader's proposal as the recommended option. Copying and AI
+proposals have no recommended option.
 
 `.claude/settings.json` blocks your file tools from `entregas/`, `estudiantes/` and `final/` in
 every task folder, and blocks any shell command that names `entregas`, `estudiantes` or `final/`.
-It works only when this folder, the workspace, is the session's working directory. If the session
+Its hook, `tools/guardia.py`, also blocks recursive listings and searches (`find`, `du`, `tree`,
+`ls -R`, `grep -r`…), globs into `tareas/`, and the Glob and Grep tools inside it. When it blocks
+a command, do not look for another way to run it: use exact paths, or the tool the guide names.
+Both work only when this folder, the workspace, is the session's working directory. If the session
 started anywhere else (inside `tareas/<name>/`, or in a folder above the workspace), stop and ask
 the user to open the workspace folder itself.
 

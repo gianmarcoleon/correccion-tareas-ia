@@ -39,19 +39,25 @@ teaching assistants. Talk to them in the language they write in (castellano by d
     check that a file exists.
   - Never list or search `tareas/` or a task folder recursively, because that would show what is
     inside them. Use exact paths.
-  - Only six programs read them. Run each with `python -I`; each prints only codes, groups and
+  - Only these programs read them. Run each with `python -I`; each prints only codes, groups and
     counts:
     - `tools/arranque.py`, which says which start-up files are present, with counts only;
-    - `tools/anonymize_submissions.py`;
+    - `tools/anonymize_submissions.py`, which imports the submissions and, when Moodle's folder
+      names carry them, writes the group ids into `estudiantes/grupos_moodle.txt`;
     - `tools/notas_a_originales.py`, which copies the finished notes onto the originals in
       `final/` at the end;
     - `tools/moodle.py`, which fills Moodle's grading worksheet and builds the feedback ZIPs in
       `final/moodle/`. The worksheet has students' names too. Never open it.
     - `tools/comprobar_final.py`, which checks everything before the upload.
     - `tools/hoja_grupos.py`, which turns group labels written as letters (101A) into S101 G1 in
-      the worksheet and the class list. It prints only group labels and counts.
+      the class list (at step 0, before the import) and in the worksheet (step 8). It prints only
+      group labels and counts.
+    - `tools/limpieza.py`, which after hand-back only checks that `final/moodle/calificaciones.csv`
+      exists before it deletes the derived copies.
 
-    `tools/nueva_tarea.py` creates these folders empty and never reads them.
+    `tools/nueva_tarea.py` creates these folders empty and never reads them. An unexpected error
+    in any of these programs prints no path or traceback (`CORRECCION_DEBUG=1` shows it, for the
+    person maintaining the tools; never set it yourself).
   - If something seems to require looking inside these folders, stop and ask the user.
 - **Anonymizing is the user's choice.** The start-up asks it once per task and writes the answer
   in the task's `politicas.md` (item "Anonymize the copies"): the anonymized route (names removed
@@ -66,21 +72,30 @@ teaching assistants. Talk to them in the language they write in (castellano by d
   Say "a name is visible on page N".
 - **Nothing leaves this computer.** No web searches with student work, no uploads, no publishing,
   no commits or pushes of `tareas/` (it is git-ignored; keep it so).
-- **Do not edit** `enunciado.pdf`, `solucion.pdf`, `criterios.md`, `curso.json` (the workspace's or
-  a task's), `tools/`, `plantillas/`, these rule files or `.claude/`. In a task's `politicas.md`
-  write only the user's own answers, as they give them; never decide an item.
+- **Do not edit** `enunciado.pdf`, `solucion.pdf`, `criterios.md`, `tools/`, `plantillas/`, these
+  rule files or `.claude/`. In `curso.json` write only the two answers of the start-up's account
+  screen (`cuenta`, `aprobacion_institucional`, in the workspace's file), as the user gives them;
+  never change its other keys. In a task's `politicas.md` write only the user's own answers, as
+  they give them, or confirm the template's defaults when the user accepts them on the summary
+  screen; never decide an item.
 - **Do not grade the class before the pilot is approved.** The rubric is audited and a pilot of 8
-  to 10 copies is graded and calibrated first (guide, steps 3 and 4). Copying and AI signals come
-  from `tools/similitud.py`, never from a grader's judgment. You propose what to do about them
-  (`correccion/propuestas_copia.csv`, guide step 7) and the user confirms or reverses each
-  proposal (`revision_ta.py copias`); nothing about copying or AI reaches a student without that
+  to 10 copies is graded and calibrated first (guide, steps 3 and 4), with the user's blind grades
+  of a few pilot copies (`tools/calibracion.py`). The approval is recorded only when the user gives
+  it, with `tools/piloto.py aprobar .`; until then `tools/estado.py --lote` gives pilot copies only.
+  Never write `correccion/piloto_aprobado.json` any other way.
+- **Copying and AI.** The signals come from `tools/similitud.py` and the graders' `observaciones`,
+  never from your own judgment. You propose what to do about them (`correccion/propuestas_copia.csv`,
+  guide step 7), with the costs `politicas.md` gives, and the user confirms or reverses each
+  proposal (`revision_ta.py copias`). On screen, show the evidence and the page, and give no option
+  as recommended: the user decides. Nothing about copying or AI reaches a student without that
   confirmation.
 - **Start every session with the start-up, new or resumed.** It runs
   `cd "tareas/<name>" && python -I ../../tools/arranque.py .`, which says which files are already
   there and how far the grading has got, then sends the user what `ARRANQUE.md` says: the reminder
   that the first run is a pilot of 8 to 10 copies (while the pilot is not approved), the files
-  still MISSING or to CHECK with how to download each, and the settings still blank in
-  `politicas.md`. Ask only for what is missing. Do not start step 1 (or, when resuming, the next
+  still MISSING or to CHECK with how to download each, and the settings not yet confirmed (one
+  screen of four questions and a summary of the recommended defaults; the items labelled "asked at
+  step N" wait for that step). Ask only for what is missing. Do not start step 1 (or, when resuming, the next
   step) until each item it needs is answered or the user says "later". "Continue at step N" does
   not skip this check. Remind the user of the pilot again before step 4 and whenever the whole
   class is requested before the pilot is approved.
@@ -88,8 +103,11 @@ teaching assistants. Talk to them in the language they write in (castellano by d
   with a date. The answers to the graders' doubts always go through the `tools/revision_ta.py`
   tables, first by cases (`casos`, one decision and one rule for every copy with the same check,
   kind of doubt and proposal), then copy by copy for what is left. `politicas.md` says how the user
-  answers them: on screen (you ask each one, write the answer into its row of the table and run the
-  same apply command) or in the CSV table themselves. Never apply a decision from chat alone.
+  answers them: on screen (you show the page crop from `tools/recortes.py`, ask each one, write the
+  answer into its row of the table and run the same apply command) or in the CSV table themselves.
+  Never apply a decision from chat alone. After every apply, tell the user to read the list of
+  changed scores it prints. The copies to check by hand come from `tools/auditoria.py`, never from
+  your own pick.
 - **The grades are drafts for the user.** Ask before every decision the guide marks **TA**, one
   question at a time, with the options on screen (AskUserQuestion in Claude Code).
 - **Who grades.** Alone (the default): no `correccion/tas.csv`, and every `revision_ta.py` command
