@@ -1,0 +1,23 @@
+# Private folders of a problem-set folder: never commit them.
+/entregas/
+/estudiantes/
+/final/
+/anonimizadas/
+/lectura/
+/lectura2/
+/correccion/
+# Course material of a real problem set (the example in ejemplo/ is invented and tracked)
+/enunciado.pdf
+/solucion.pdf
+/solucion_anterior.pdf
+/criterios.md
+/criterios.docx
+/preguntas_core.md
+/preguntas_core/
+/grupos_moodle*.txt
+# Claude Code's per-machine approvals
+.claude/settings.local.json
+# Python and OS clutter
+__pycache__/
+*.pyc
+.DS_Store
