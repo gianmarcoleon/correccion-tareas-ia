@@ -76,8 +76,10 @@ workspace/                    the template, downloaded once
 │                             lectura.py, prechequeo.py, similitud.py, piloto.py, estado.py,
 │                             recalibrar.py, comprobar_omisiones.py, segunda_pasada.py,
 │                             finish_grading.py, revision_ta.py, notas_a_originales.py,
-│                             moodle.py, hoja_grupos.py, comprobar_final.py, medir_tokens.py,
-│                             curso.py and espacio.py (shared by the others)
+│                             moodle.py, hoja_grupos.py, comprobar_final.py, auditoria.py,
+│                             calibracion.py, recortes.py, limpieza.py, medir_tokens.py,
+│                             guardia.py (the privacy hook), and curso.py, espacio.py and
+│                             tablas.py (shared by the others)
 └── tareas/                   one folder per assignment; git-ignored, never committed
     └── <name>/               a task folder:
         ├── enunciado.pdf             the assignment
@@ -140,23 +142,29 @@ Three folders of every task folder are off limits to the AI: `entregas/`,
 the files inside them. The session never opens, lists or searches them. It
 never lists or searches `tareas/` or a task folder as a whole either, since that
 would show what is inside them; `tools/nueva_tarea.py --lista` gives the tasks'
-names and progress instead. Six programs read the private folders, and each
-prints only codes, groups and counts:
+names and progress instead. Seven programs touch the private folders, and
+each prints only codes, groups and counts:
 
 - `tools/arranque.py`, which says which start-up files are in the task folder,
   with counts only (step 0, and at the start of every session);
-- `tools/anonymize_submissions.py`, the anonymizer (steps 1 and 2);
+- `tools/anonymize_submissions.py`, the anonymizer (steps 1 and 2), which also
+  writes Moodle's group ids, read from the folder names of the download, to
+  `estudiantes/grupos_moodle.txt`;
 - `tools/notas_a_originales.py`, which copies the finished notes onto the
   original submissions (end of step 7);
 - `tools/moodle.py`, which prepares the upload to Moodle (step 8);
-- `tools/hoja_grupos.py`, which rewrites groups named with letters (step 8);
-- `tools/comprobar_final.py`, the check before the upload (step 8).
+- `tools/hoja_grupos.py`, which rewrites groups named with letters: the class
+  list at step 0, the worksheet at step 8;
+- `tools/comprobar_final.py`, the check before the upload (step 8);
+- `tools/limpieza.py`, the cleanup after hand-back, which of the private
+  folders only checks that `final/moodle/calificaciones.csv` exists.
 
 The other tools (`lectura.py`, `prechequeo.py`, `similitud.py`, `piloto.py`, `estado.py`,
 `recalibrar.py`, `comprobar_omisiones.py`, `segunda_pasada.py`, `finish_grading.py`,
-`revision_ta.py`, `medir_tokens.py`) read only `anonimizadas/`, the rubric and the graders' own
-files (`medir_tokens.py` and `comprobar_omisiones.py` also read Claude Code's logs of the
-workspace and of the task folder). `nueva_tarea.py` creates the private folders empty and never
+`revision_ta.py`, `auditoria.py`, `calibracion.py`, `recortes.py`, `medir_tokens.py`) read only
+`anonimizadas/`, the rubric and the graders' own files (`medir_tokens.py` and
+`comprobar_omisiones.py` also read Claude Code's transcripts of the workspace and of the task
+folder, and `limpieza.py` lists and deletes them). `nueva_tarea.py` creates the private folders empty and never
 reads them.
 
 The graders read only the copies in `anonimizadas/`, through the reading
@@ -183,12 +191,34 @@ model follows them, but nothing forces it to. In Claude Code,
 `.claude/settings.json` adds a block: Claude cannot open files in the three
 folders of any task with its own tools, and it refuses any shell command that
 names them. (So a task's name must not contain `entregas`, `estudiantes` or
-`final`; `nueva_tarea.py` refuses such names.) The block has three limits:
+`final`; `nueva_tarea.py` refuses such names.) A hook wired in the same file,
+`tools/guardia.py`, runs before every shell command and every Glob or Grep and
+blocks those that would reach the files without naming them: recursive
+listings and searches (`find`, `tree`, `ls -R`, `grep -r` and the like), globs
+into `tareas/`, and Glob or Grep inside it. It needs `python3` or `python` on
+the PATH; if neither is found it cannot run. The block has three limits:
 
 - it applies only when the session starts in the workspace;
 - it cannot stop a program the session writes and runs, which is also how the
-  six tools above read the folders;
+  seven tools above read the folders; the hook is a second line of defence, not
+  a sandbox;
 - on Windows, nothing blocks access at the level of the operating system.
+
+**The account.** The coded copies go to the model provider to be graded, and
+on route B they keep the names written in them. Personal accounts (Pro, Max)
+and institutional ones (Team, Enterprise, Education) come under different data
+terms. On a personal account, turn off the use of chats for training; Anthropic
+keeps chats longer when it is on, and its privacy policy gives the period. Ask
+the university whether it has approved the account for students' work. The
+start-up asks both things once per workspace (step 0) and never blocks. This
+process uses a lot of tokens: a Pro account will probably not be enough for a
+class.
+
+**What stays on the computer.** Grading copies the students' work into several
+places of the task folder (the coded copies, the reading files, the page
+crops, the graders' files), and Claude Code keeps a transcript of every session
+under `~/.claude/projects/`. After hand-back, `tools/limpieza.py` deletes them
+(see "After hand-back").
 
 Codex and Gemini CLI have only the rules. Do not use Claude's Cowork mode or
 a chat with the folder attached: they can see every subfolder, and their
@@ -205,11 +235,12 @@ final review (step 7). Before the pilot you also confirm the rubric (step 3).
 | 1. Collect | session | Every submission in `entregas/`, no duplicates |
 | 2. Code the copies; anonymize and check them (route A only) | session, then **TA** | Coded copies (without names on route A, unchanged on route B); each copy's seminar group |
 | 3. Rubric and audit | session drafts, **TA** confirms | `rubrica.json` (with failure codes, numeric checks and documented cases) and `correccion/auditoria.md`: is the rubric detailed enough, and which questions are cheap or costly to grade |
-| 4. Pilot calibration (round 1) | session grades 8 to 10 copies, **TA** rules | `correccion/decisiones.md`: rulings, comment style, calls on single copies; the rubric adjusted |
+| 4. Pilot calibration (round 1) | session grades 8 to 10 copies, **TA** grades three blind and rules | `correccion/calibracion/`: your grades against the graders'; `correccion/decisiones.md`: rulings, comment style, calls on single copies; the rubric adjusted; `correccion/piloto_aprobado.json`, which the rest of the class waits for |
 | 5. First pass | session | Grades, comments and flags for every copy, in waves; numeric pre-check, copy and AI signals from scripts |
 | 6. Second pass | session | Only if needed: the rulings applied to copies already graded |
-| 7. Final review (round 2) | **TA** | Flags, suspicions and a few unflagged copies checked; notes copied onto the originals |
+| 7. Final review (round 2) | **TA** | Flags, copying and AI proposals and the audit list checked, each with its page; notes copied onto the originals |
 | 8. Hand back | session prepares, **TA** uploads | Grades and commented PDFs in Moodle |
+| After hand-back | session, then **TA** | The copies grading left behind deleted (`limpieza.py`) once the appeal period is over |
 
 ### How the TA answers
 
@@ -232,8 +263,12 @@ same tables and the same commands, so every answer is in a file, applied by
   "decide copy by copy" (`copia`); a decision other than `ok` and `copia` comes with a rule for
   next time, which the session drafts from your answer and you confirm (`regla`). For a single
   flag, keeping the grader's score is recommended (`ok`), with other scores or codes, and "later"
-  (`dejar`). For a copying or AI proposal: confirm (`ok`), reverse (`no`) or later (blank), and the
-  message students read for a confirmed `COPIA`. The session writes each answer into that row's
+  (`dejar`). For a copying or AI proposal: confirm (`ok`), reverse (`no`) or later (blank), with no
+  option recommended, since you decide from the evidence; and the message students read for a
+  confirmed `COPIA`. Every question shows the page it is about: the session renders it with
+  `python -I ../../tools/recortes.py . <code> --pagina N` (or every row of a table at once with
+  `--desde-tabla`), into `correccion/recortes/`. On route B the picture shows the names written in
+  the copy; the session says so once and never repeats one. It writes each answer into that row's
   cells, changes nothing else in the table, and then runs the same apply command as below.
 - **CSV table.** The session runs the same export and tells you the table's path; you fill in the
   columns the step describes in Excel or any spreadsheet, save it, close it, and tell the session,
@@ -241,7 +276,9 @@ same tables and the same commands, so every answer is in a file, applied by
 
 The apply commands are `revision_ta.py aplicar-casos`, `aplicar` and `aplicar-copias`. Each checks
 every row against the rubric and writes nothing if one row is wrong; the session then asks you
-again about the rows it names.
+again about the rows it names. After it applies, it prints every score it changed (code, group,
+check, old and new): read that list. It also warns when 95% or more of the rows kept the
+proposal.
 
 **Alone or with teaching assistants.** Alone, every `revision_ta.py` command runs without `--ta`
 and makes one table. With teaching assistants, `correccion/tas.csv` (columns `ta`, `seminarios`,
@@ -267,23 +304,50 @@ the session runs at the start of every session, new or resumed. It asks, in this
    files are there (OK), missing (MISSING), to look at (CHECK) or needed only later (LATER), and how
    far the grading has got. The session tells you in plain words and asks again until what step 1
    needs is there or you say "later".
-4. **The settings**, written into `politicas.md` as you answer, and only those still blank: the
-   comments' language (castellano, català or English) and how they address the students;
-   anonymizing or not; who grades (alone, or with teaching assistants and their seminars); how
-   doubts are answered (on screen or in a CSV table); individual or group assignment; the grade
-   scale; late work (deadline, grace, penalty); copying and AI (what each kind costs, and the
-   standard message students read); the general grading rules (errors carried forward, missing
-   working, graphs, illegible answers); the comments' style; groups named with letters.
-5. **A summary**, with the template's defaults, and "start the import?".
+   If the class list writes its groups with letters (101A), the check says so, and the session
+   converts them now, before the import: `python -I ../../tools/hoja_grupos.py .` prints the
+   mapping, you confirm it, and the same command with `--write` rewrites the class list.
+4. **The settings**, written into `politicas.md` as you answer. The template already holds the
+   recommended answer of most items. On the first task, one screen of four questions: the
+   comments' language (castellano, català or English), anonymizing or not, alone or with teaching
+   assistants (and then their names and seminars, in chat), and how the comments address the
+   students (not asked for English).
+5. **A summary** of everything else, in plain words: doubts answered on screen, grades out of 10,
+   half the grade for late work, what copying and AI cost (a 0 on that exercise for `COPIA` and
+   `COPIA_IA`, a note only for `AVISO_IA`), who decides (you), students without a group (asked each
+   time), groups like S101 G1, the comments' style and the general grading rules. "Use these
+   values?": yes, or change some, by section. The answer writes the date in the item "Values
+   confirmed by the instructor (date)". Until then `arranque.py` says "settings not confirmed yet".
+
+From the second task on, steps 4 and 5 are one question: keep the decisions of the earlier task
+(`nueva_tarea.py "<name>" --desde "<earlier task>"`), change some, or start blank.
+
+Once per workspace, the first time only, the start-up also asks which Claude account will be used
+(Max, an institutional account of the university, Pro, or API) and whether the university has
+approved using it with students' work, and writes the answers in the workspace's `curso.json`
+(`cuenta`, `aprobacion_institucional`). With Pro it warns that the tokens will probably run out;
+on a consumer plan it recommends turning training off; without an approval it recommends asking
+the university's data-protection office first and offers the invented example. It never blocks.
+
+Some items are asked later, at the step that needs them, and stay blank in the template with the
+step in their label ("(asked at step 8)"); `arranque.py` counts them apart:
+
+- step 1: individual or group (read from Moodle's download when it can be) and e-mailed
+  submissions;
+- step 3: the comments' style and the general grading rules, shown again beside the drafted rubric,
+  and the rule for graphs, which has no default;
+- step 7: the standard message students read about AI, drafted at the first `COPIA_IA` or
+  `AVISO_IA` proposal;
+- step 8: the deadline and the grace period.
 
 With another tool, the session follows the same file by hand. Either way it does not start step 1
-until you have answered each item or said "later". These questions are asked once, at the start,
-not copy by copy: in the course where this was developed, settling them copy by copy caused most
-of the back and forth in an earlier problem set.
+until you have answered each item it needs or said "later". These questions are asked once, at
+the start or at their step, not copy by copy: in the course where this was developed, settling them
+copy by copy caused most of the back and forth in an earlier problem set.
 
 A resumed session ("continue at step 5") runs `arranque.py` too. It skips what is done, asks only
-the settings still blank, still asks for anything missing that the next step needs, and repeats
-the pilot reminder if the pilot is not approved yet.
+what is still blank, still asks for anything missing that the next step needs, and repeats the pilot
+reminder if the pilot is not approved yet.
 
 ### Before step 1: anonymize or not
 
@@ -325,6 +389,16 @@ python -I ../../tools/anonymize_submissions.py . --from <folder> <route>
 `<route>` is `--anonimizar` or `--sin-anonimizar`, as you chose. The second
 command also codes the copies, which is why it needs the route. The first
 command changes nothing and does not need one.
+
+**TA, before the second command:** whether the assignment is individual or in
+groups, and whether it accepts submissions by e-mail (`politicas.md`, "## Esta
+tarea"). If the dry run prints "Moodle group ids in the folder names", the
+download is a group assignment and the session writes that without asking. The
+import records those ids in `estudiantes/grupos_moodle.txt` for step 8. Files
+the tools cannot use (Moodle's online text, `.pages`, `.zip`…) are reported by
+group; a group none of whose files could be brought in goes to
+`anonimizadas/no_importados.csv`, so it is never taken for a group that sent
+nothing. Convert its files to PDF and bring them in with `--from`.
 
 The first command reports which files are already in
 `entregas/`, either as the same file or as the same text under another name.
@@ -540,7 +614,8 @@ The fields:
   students (the summary note on page 1, `Correcto.` / `Correcte.` / `Correct.`) follows it.
   What the AI writes for you (`evidencia`, `motivo_revisar`) is always English.
   `tratamiento` says how to address the students: `ustedes`, `vosotros`, `tu` or `usted` in
-  castellano; `vosaltres`, `vostes`, `tu` or `vosté` in català; none in English (leave it out).
+  castellano; `vosaltres`, `vostes`, `tu` or `voste` in català (vostès, vostè); none in English
+  (leave it out).
   `finish_grading.py` warns about words that break the address form, decimal points and a
   currency before the number (castellano and català), and the words always forbidden in that
   language (IA, inteligencia artificial or intel·ligència artificial, Claude, ChatGPT,
@@ -625,8 +700,10 @@ and says where a rule of `politicas.md` contradicts `criterios.md`.
 
 **TA:** read the audit and the rubric, and confirm or correct the seminars, the
 weights, the questions to grade, the failure codes and their texts, the cases, the
-copy rule and the notes; describe your comment style if `politicas.md` does not.
-Grading does not start before this.
+copy rule and the notes. The session shows again, beside the rubric, the comments'
+style and the general grading rules that `politicas.md` holds (the template's
+recommended answers, unless you changed them), for you to keep or change, and asks
+the rule for graphs, which has no default. Grading does not start before this.
 
 ### 4. Pilot calibration (round 1)
 
@@ -640,6 +717,13 @@ expensive to repeat on a hundred and sixty.
    those in the same four measures, from as many seminar groups as possible. It
    writes `correccion/piloto.txt`. You may swap a copy, or add one you already
    know is hard.
+
+   **Blind calibration.** Right after, `python -I ../../tools/calibracion.py preparar . --n 3`
+   picks three pilot copies and writes `correccion/calibracion/plantilla.csv`, one row per copy
+   and check. **TA:** open each copy named in `archivo` (the coded copy) and write in `mi_nota`
+   the score you would give each check, before you see anything the graders wrote (`nota_mia` is
+   an optional note). The pilot graders start once you have saved and closed the table. If you
+   skip it, there is no comparison.
 2. **The scripts that cost nothing.** Run them for the whole class now:
 
    ```
@@ -668,7 +752,13 @@ expensive to repeat on a hundred and sixty.
    ```
    python -I ../../tools/comprobar_omisiones.py . correccion/pasada1 lectura --sin-dec
    python ../../tools/finish_grading.py . rubrica.json --out correccion/pasada1 --parcial
+   python -I ../../tools/calibracion.py comparar .
    ```
+
+   The last command compares your blind grades with the graders': how often they agree on each
+   check, every difference, and whether the grader had flagged it (a difference the review would
+   catch) or not (a confident difference, the kind it would miss). It refuses if the comparison
+   cannot be blind. Its summary goes into the approval question (4.7).
 4. **Review with the TA.** The session shows, in this order:
    - *Is the rubric detailed enough?* For each check: how many pilot copies got each
      failure code, every `OTRO` (each one is a code missing or a criterion unclear),
@@ -750,8 +840,13 @@ expensive to repeat on a hundred and sixty.
    `python -I ../../tools/estado.py . --reabrir G07 G12 …` and they are graded again in
    step 5 with everyone else, now reading the rulings.
 7. **TA:** approve `decisiones.md` and the rubric. The first pass does not start
-   before this. The session asks it on screen: approve and grade the whole class, grade the
-   pilot again with the corrected rubric, or look at something else first. From here the
+   before this. The session asks it on screen, with the calibration's result: approve and grade
+   the whole class, grade the pilot again with the corrected rubric, or look at something else
+   first. On approval it runs `python -I ../../tools/piloto.py aprobar .`, which writes
+   `correccion/piloto_aprobado.json` (the date, the pilot's codes and a fingerprint of the
+   rubric). Until that file exists, `estado.py --lote` gives only the pilot's copies and refuses
+   the rest of the class, and `arranque.py` says the next step is still step 4. If the rubric
+   changes after the approval, both say so. From here the
    rubric and the rulings are **frozen** (and, with teaching assistants, shared by all of
    them): a change is a general ruling with its date, applied to everyone (`recalibrar.py` or
    the second pass), never a decision on one copy that would not be made for another. The
@@ -803,7 +898,9 @@ prints the copies that still need a grader: those with no JSON file yet, or with
 broken one. After a wave, run it again, and start only the codes it lists. It also
 counts the copies already done, so a new session picks up exactly where the last one
 stopped (`correccion/estado.json` records it). Never start a grader for a code whose
-file is valid.
+file is valid. Until the pilot is approved (`correccion/piloto_aprobado.json`, step 4.7) it
+lists only the pilot's copies, and once those are graded it lists none and says the class
+waits for the approval.
 
 **When something fails.** A grader can end without a file: the service was busy (a
 429 or "overloaded" error), it ran out of time, or it wrote a file that breaks the
@@ -987,10 +1084,16 @@ reproduce are missing from `decisiones.md`.
    (they come from `similitud.py`) and every pair of similar copies, looks at the evidence
    on the pages cited, and proposes what to do as `politicas.md` says, one row per group in
    `correccion/propuestas_copia.csv` (columns `grupo`, `tipo`, `bloque`, `evidencia`):
-   `COPIA` (copied from another group or a solution: the exercise scores 0), `COPIA_IA`
-   (an obvious copy-paste from AI, treated as copying) or `AVISO_IA` (AI suspicion: a
-   note for the students, no points lost). A signal is a lead, not proof; some pairs are
-   two groups copying the textbook's statement (the start of the shared text is printed).
+   `COPIA` (copied from another group or a solution), `COPIA_IA` (an obvious copy-paste
+   from AI) or `AVISO_IA` (AI suspicion that is not an obvious copy-paste). What each kind
+   costs is in `politicas.md` (by default a 0 on that exercise for `COPIA` and `COPIA_IA`,
+   and a note only, no points lost, for `AVISO_IA`); `revision_ta.py copias` reads it, and
+   stops if the item of a kind it has to show is blank or is not one of "that exercise",
+   "the whole submission", "half the grade" or "a note only". At the first `COPIA_IA` or
+   `AVISO_IA` proposal, the session drafts the standard message students read, in the
+   comments' language, and asks you to confirm it; it goes into `politicas.md`. A signal is a
+   lead, not proof; some pairs are two groups copying the textbook's statement (the start of
+   the shared text is printed).
    The TA then confirms or reverses each proposal, on screen or in the table ("How the TA
    answers"):
 
@@ -1003,16 +1106,33 @@ reproduce are missing from `decisiones.md`.
    `--ta "<name>"` to both (the table is then `copias_<name>.csv`). The answer is `ok` or
    `no` in `confirmar`; a blank row waits. The message students
    read comes from `politicas.md` for the AI cases and is written by the TA for a `COPIA`.
-   Confirmed rows go to `correccion/copias.csv` and `correccion/aviso_ia.csv`, which
-   `finish_grading.py` applies: the block, the completeness checks that point to it and the
-   copy rule's `anula_checks` score 0, with the message as their comment, and the AI notice
-   goes into the note on page 1. The graders' files do not change, so reversing a
-   decision later only takes the group out of those files.
-3. Two copies with no flags, chosen at random, or three if you have time.
-   Graders can be wrong with confidence: a misread criterion produces no
-   flags at all, and these copies are the only way to catch it. In one re-run
-   in the course where this was developed, 6 of 840 checks changed without
-   being flagged.
+   `aplicar-copias` applies each confirmed row as `politicas.md` says, and prints what it
+   costs: that exercise and the whole submission go to `correccion/copias.csv` (one row, or one
+   per block), half the grade to `correccion/mitad.csv`, a note only to `correccion/aviso_ia.csv`.
+   `finish_grading.py` applies those files: the block, the completeness checks that point to it
+   and the copy rule's `anula_checks` score 0, with the message as their comment, and the AI
+   notice goes into the note on page 1. Every confirmation is also recorded in
+   `correccion/copias_confirmadas.csv`, which `comprobar_final.py` checks (check 9). The
+   graders' files do not change, so reversing a decision later only takes the group out of
+   those files.
+3. The audit list. Graders can be wrong with confidence: a misread criterion
+   produces no flags at all. In one re-run in the course where this was
+   developed, 6 of 840 checks changed without being flagged. After the pass whose
+   grades go to the students (the first, or the second if there was one), the
+   session runs:
+
+   ```
+   python -I ../../tools/auditoria.py .
+   python -I ../../tools/revision_ta.py aplicar . correccion/revision/auditoria.csv
+   ```
+
+   The first writes `correccion/revision/auditoria.csv`: every check where the
+   numeric pre-check and the grade disagree, one example copy per check and
+   failure code (a misread criterion repeats in every copy with that code), a
+   seeded random sample of copies with no flag at all, and the copies close to
+   the pass mark. **TA:** go through its rows, each with its page, on screen or
+   in the table, and write `ok` or the right score in `decision`; a blank
+   decision stays pending. The second applies them, like any review table.
 
 A correction that applies to every group goes into `decisiones.md`, dated. If it
 only changes what a failure code is worth, `recalibrar.py` applies it to every copy
@@ -1098,9 +1218,9 @@ prints only codes, groups and counts, converts .docx originals to PDF first
 (Word on Windows; LibreOffice or Word on a Mac), and skips, with a message, any copy whose pages differ from its
 original's. Hand back only these PDFs, never any other file.
 
-Once the grades are final, the session deletes the reading folders
-`lectura/` and `lectura2/`. They hold the copies again, and are
-not needed any more.
+The reading folders `lectura/` and `lectura2/`, and the other copies of the
+students' work, are deleted after hand-back with `limpieza.py` (see "After
+hand-back").
 
 ### 8. Hand back through Moodle
 
@@ -1129,19 +1249,22 @@ groups.
    "Descargar hoja de calificaciones (Download grading worksheet)" and save the
    file as `estudiantes/hoja_calificaciones.csv` without opening it in the
    session. It has every student's name. If the course names its groups with
-   letters (101A…), run `python -I ../../tools/hoja_grupos.py .` (a dry run that
-   prints the mapping, A = G1, B = G2…; confirm it with the TA (item "Mapping" of
-   `politicas.md`), then add `--write`; another numbering goes in a file given with `--mapa`). It
-   rewrites the Grupo column of the worksheet and the class list as S101 G1 and
-   keeps the originals.
+   letters (101A…), the class list was converted at step 0; the session now runs
+   `python -I ../../tools/hoja_grupos.py .` again (a dry run, with the mapping
+   already confirmed, and `--mapa` if one was used), then adds `--write`. It
+   rewrites the Grupo column of the worksheet as S101 G1 and keeps the original.
 2. Check that the item "Individual or group assignment" of `politicas.md`
    matches the setting "Los estudiantes envían en grupos (Students submit in
    groups)". The ZIP format depends on it: `--grupos` for groups,
    `--individual` for an individual assignment (below).
 3. For a group submission, the group ids. Moodle matches feedback to a group
    by an internal id, a number such as 102782, which is in neither the roster
-   nor the worksheet. Copy the ids from the course's "Participantes →
-   Grupos (Participants → Groups)" page, in one of two ways:
+   nor the worksheet. Step 1 read them from the folder names of Moodle's
+   download and wrote them to `estudiantes/grupos_moodle.txt`, which `moodle.py`
+   reads first, so there is usually nothing to do. Only if `moodle.py` says a
+   graded group has no id (a group whose work came only by e-mail, say), copy
+   the ids from the course's "Participantes → Grupos (Participants → Groups)"
+   page, in one of two ways:
    - open the page source (Ctrl+U on Windows, Option+Command+U on a Mac) and copy the
      `<option value="…">S101 G1</option>` lines of the left-hand list, which
      lists the groups. Never copy the right-hand one, which lists their
@@ -1150,16 +1273,18 @@ groups.
      Chrome on a Mac; the first time, type `allow pasting`):
      `[...document.querySelectorAll('#groups option')].map(o => o.value + ',' + o.text).join('\n')`.
 
-   Save them as `grupos_moodle.txt`. Never work out an id from the
-   numbering: in the course where this was developed, one group's id sat
+   Save them as `grupos_moodle.txt` in the task folder; `moodle.py` merges
+   it with the ids from the import and stops if two disagree. Never work out
+   an id from the numbering: in the course where this was developed, one group's id sat
    between ids of other seminars, and a wrong id sends one group's PDF to
    another group's students. "Descargar todas las entregas (Download all
-   submissions)" is no substitute: it has no folder for groups that sent their
-   work by e-mail, and large downloads get cut off without warning. Such a ZIP
-   can still cross-check the ids (`--moodle-zip`, below).
+   submissions)" has no folder for groups that sent their work by e-mail, and
+   large downloads get cut off without warning, which is why some ids may be
+   missing. Such a ZIP can still cross-check the ids (`--moodle-zip`, below).
 
-4. The late groups. Decide which late groups get the penalty, as
-   `politicas.md` says (deadline, grace, who excuses), and list them in
+4. The late groups. The session asks now the deadline and the grace period
+   (items of "## Esta tarea" left for this step). Decide which late groups get
+   the penalty, as `politicas.md` says (deadline, grace, who excuses), and list them in
    `correccion/tardias.csv`, one column, `grupo`. With none, leave only the
    header. Late submissions and their excuses come in at any time, so this is
    decided here, at the end. The tools support one penalty: half the grade.
@@ -1202,8 +1327,11 @@ That format has not been tried in Moodle yet, so the test ZIP matters even
 more. With `--write`, it creates in `final/moodle/`:
 
 - `calificaciones.csv`: the worksheet with the grade of each student in a
-  graded group, unrounded, with a decimal comma. Moodle shows it rounded.
-  Every other row and field stays as it was.
+  graded group, unrounded. Moodle shows it rounded. Every other row and field
+  stays as it was. The decimal separator is the one the worksheet itself uses
+  (its grades and maximum grades, else the language of its column titles), or
+  `moodle_decimal` in `curso.json` if set; the dry run says which. The test
+  upload of one group confirms it (8,5 and not 85).
 - `retroalimentacion_1.zip` and so on: the PDFs, each ZIP under the upload
   limit (`moodle_zip_limit_mb` in `curso.json`, default 500 MB, with a margin;
   each Moodle site sets its own), a group never split across two ZIPs. For a
@@ -1234,7 +1362,11 @@ codes or groups concerned:
    is excused is a grace-period case, settled by the policy in `politicas.md`;
 8. Moodle: the worksheet's grades equal `notas.csv`, halved for the late
    groups; the worksheet and the ZIPs are newer than the grades; the ZIPs are
-   sound.
+   sound;
+9. copying and AI: every confirmation in `correccion/copias_confirmadas.csv`
+   was applied as `politicas.md` says (its block at 0, the grade at 0, half
+   the grade, or a note only), and no row of `copias.csv` or `aviso_ia.csv`
+   lacks a confirmation.
 
 A FAIL is fixed, and everything after it rebuilt, before anything is
 uploaded. **TA:** confirm each CHECK line (a group set by hand, a late group
@@ -1257,6 +1389,36 @@ graded in full). Run it again after any change.
    to the test group.
 3. The other ZIPs, one after another. Then check in "Ver todos los envíos
    (View all submissions)" that every graded student has a grade and a file.
+
+### After hand-back
+
+Grading copies the students' work into several places of the task folder, and
+on route B those copies keep the names. Once the grades and the PDFs are in
+Moodle and the period for appeals is over, none of them is needed:
+
+```
+python -I ../../tools/limpieza.py .
+python -I ../../tools/limpieza.py . --borrar
+```
+
+The first is a dry run: it lists every path it would delete and deletes
+nothing. **TA:** say when the appeal period is over; the second then deletes
+`anonimizadas/`, `lectura/` and `lectura2/`, and in `correccion/` the page
+crops and other pictures, the commented copies, the numeric pre-check, the
+copy signals with their excerpts, the graders' files and their backups
+(`--conservar-json` keeps the graders' files, to regrade later). It keeps
+`notas.csv`, the rulings, the review tables and logs, the copying and late
+files, the task's own documents, and `entregas/`, `estudiantes/` and `final/`,
+which it never opens. It refuses while `final/moodle/calificaciones.csv` does
+not exist (no upload prepared), unless `--forzar`.
+
+Claude Code also keeps a transcript of every session on the computer, with
+everything the session and the graders read. The dry run lists this task's
+transcripts. `python -I ../../tools/limpieza.py . --borrar-registros` deletes them;
+run it from a terminal with Claude Code closed, since the running session's
+own transcript is among them. The omission check needs them, so they go only
+after hand-back. Neither command knows where the Moodle download or the
+e-mailed submissions were unzipped: delete those folders by hand.
 
 ## Appendix A: the graders
 
@@ -1392,3 +1554,9 @@ with its copy before the upload.
 
 A PDF open in Acrobat cannot be replaced. The tools say so: close the file
 and run them again.
+
+### When a tool fails
+
+An unexpected error prints only its kind, never a path or a name. To see the
+full trace, on this computer only, run the same command again with the
+environment variable `CORRECCION_DEBUG=1` set.

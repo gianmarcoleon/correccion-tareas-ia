@@ -6,7 +6,12 @@ the user only for what it lists as MISSING or CHECK.
 
 The folder must be a task folder, tareas/<name>/ inside the workspace (the folder that holds
 tools/ and GRADING_GUIDE.md); tools/nueva_tarea.py creates one. Its own politicas.md is the one
-used; this script counts the items still blank in it.
+used. Of it, this script reports:
+  - whether the instructor has confirmed the settings yet (the item "Values confirmed by the
+    instructor (date)", which the start-up fills in once its summary screen is answered);
+  - how many items are still blank, an item that ends with a colon and nothing after it;
+  - apart from those, the blank items whose label says "(asked at step N)": they are asked at
+    that step (the deadline at step 8, say), so they are not missing at start-up.
 
 Course settings come from curso.json, the task's own or else the workspace's (see tools/curso.py);
 its course_name, if any, is printed.
@@ -46,16 +51,54 @@ def letters_only(roster, cols):
     return bool(vals) and not any(tablas.group_label(v) for v in vals)
 
 
-def blank_items(path):
-    """Lines of politicas.md such as '- Deadline: ' still empty after the colon."""
-    n = 0
+CONFIRMED = re.compile(r"^- Values confirmed by the instructor\b[^:]*:\s*(.*)$")
+LATER_STEP = re.compile(r"\(asked at step (\d+)\)\s*:\s*$")
+
+
+def policy_items(path):
+    """(confirmed, blank, later) of a politicas.md. confirmed: the date after "Values confirmed by
+    the instructor (date):", "" while it is blank, None when the file has no such item (an older
+    form). blank: the number of items still empty after the colon, that item and those asked
+    later left out. later: {step: number of blank items whose label says "(asked at step N)"}."""
+    confirmed, blank, later = None, 0, {}
     lines = open(path, encoding="utf-8").read().splitlines()
     for i, line in enumerate(lines):
         follow = lines[i + 1] if i + 1 < len(lines) else ""
+        m = CONFIRMED.match(line)
+        if m:
+            confirmed = m.group(1).strip()
+            continue
         # a line ending in ":" whose answer continues on the indented lines below is filled in
         if line.startswith("- ") and re.search(r":\s*$", line) and not re.match(r"^\s{2,}\S", follow):
-            n += 1
-    return n
+            step = LATER_STEP.search(line)
+            if step:
+                later[int(step.group(1))] = later.get(int(step.group(1)), 0) + 1
+            else:
+                blank += 1
+    return confirmed, blank, later
+
+
+def blank_items(path):
+    """The number of items of politicas.md still blank now (see policy_items)."""
+    return policy_items(path)[1]
+
+
+def policy_line(path):
+    """(state, note) of the line politicas.md in the report."""
+    confirmed, n, later = policy_items(path)
+    notes = []
+    if confirmed == "":
+        notes.append("settings not confirmed yet (the start-up asks them in one screen)")
+    elif confirmed:
+        notes.append("settings confirmed %s" % confirmed)
+    if n:
+        notes.append("%d items blank" % n if confirmed == "" else "%d items still blank (the session asks them)" % n)
+    elif confirmed is None or confirmed:
+        notes.append("filled in")
+    if later:
+        notes.append("%d asked later, at their step (%s)" % (
+            sum(later.values()), ", ".join("step %d: %d" % (k, later[k]) for k in sorted(later))))
+    return ("CHECK" if n or confirmed == "" else "OK"), "; ".join(notes)
 
 
 def progress(P):
@@ -149,9 +192,8 @@ def main():
         say("MISSING", "preguntas_core.md", "exact wording of the textbook exercises the statement cites "
             "(write 'none' in the file if it cites none)")
     if have("politicas.md"):
-        n = blank_items(os.path.join(P, "politicas.md"))
-        say("CHECK" if n else "OK", "politicas.md", "%d items still blank (the session asks them)" % n if n
-            else "filled in")
+        state, note = policy_line(os.path.join(P, "politicas.md"))
+        say(state, "politicas.md", note)
     else:
         say("MISSING", "politicas.md", "the task's policies: run "
             "python -I ../../tools/nueva_tarea.py \"%s\" --existe-ok (copies plantillas/politicas.md)" % os.path.basename(P))

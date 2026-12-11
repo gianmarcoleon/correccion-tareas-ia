@@ -5,8 +5,8 @@
 Esta guía es para el profesor que va a corregir las tareas de su asignatura con este paquete y no ha
 usado antes herramientas de IA. Lo normal es corregir solo; si tiene ayudantes, la sección 7.6 cuenta
 qué cambia. La guía explica qué instalar, dónde guardar el espacio de trabajo, qué archivos bajar de
-Moodle y dónde ponerlos, cómo empezar, qué le pregunta el sistema en cada paso y cómo devolver las
-notas y los comentarios por Moodle.
+Moodle y dónde ponerlos, cómo empezar, qué le pregunta el sistema en cada paso, cómo devolver las
+notas y los comentarios por Moodle y qué borrar al terminar.
 
 La guía técnica completa es `GRADING_GUIDE.md` (en inglés). No hace falta leerla: la sigue la IA. Allí
 se llama «TA» a quien corrige, que normalmente es usted. Esta guía cuenta lo que usted ve y lo que usted
@@ -24,7 +24,9 @@ las entregas. Después:
 - si usted lo pide, tapa los nombres de los estudiantes en las copias que va a leer la IA;
 - redacta una rúbrica a partir de sus criterios, que usted revisa y aprueba;
 - corrige primero un piloto de 8 a 10 copias, y solo cuando usted lo aprueba corrige el resto;
-- le pregunta cada duda que no sabe resolver, en pantalla o en una tabla, como usted prefiera;
+- le pregunta cada duda que no sabe resolver, con la página delante, en pantalla o en una tabla, como
+  usted prefiera;
+- le da una lista de copias para revisar a mano, por si un corrector se equivocó sin dudar;
 - prepara la hoja de calificaciones y los PDF comentados para subirlos a Moodle.
 
 Lo que no hace: no sube nada a Moodle, no manda correos, no decide las políticas (retrasos, copias, uso
@@ -39,8 +41,15 @@ ejemplo (sección 10).
 1. **Claude Code.** Es la herramienta de Anthropic que lee la carpeta y ejecuta los programas. Lo más
    sencillo es la aplicación de escritorio de Claude (claude.ai/download), pestaña **Code**. Necesita
    una cuenta de Claude con acceso a Claude Code (un plan de pago, o una cuenta de la API).
-   En la configuración de privacidad de su cuenta, desactive el uso de sus conversaciones para entrenar
-   modelos.
+
+   Este proceso consume muchos tokens. Con una cuenta Claude Pro probablemente no tendrá suficientes; se
+   recomienda una cuenta Max o una cuenta institucional de su universidad (Team, Enterprise o
+   Education). Las cuentas institucionales, además, se rigen por otras condiciones sobre los datos: las
+   que su universidad acordó con Anthropic (sección 12).
+
+   Con una cuenta personal (Pro o Max), desactive en la configuración de privacidad de su cuenta el uso
+   de sus conversaciones para entrenar modelos. La primera vez que use el espacio de trabajo, la sesión
+   le pregunta qué cuenta tiene (sección 6.1).
 2. **Python 3 y PyMuPDF.** Python ejecuta los programas de la carpeta `tools/`; PyMuPDF les permite leer
    y escribir PDF. Lo más seguro es instalarlos en un entorno propio (un "entorno virtual"), que no
    depende de cómo esté configurado el ordenador. En un Mac, abra la aplicación Terminal y escriba estas
@@ -59,7 +68,9 @@ ejemplo (sección 10).
    `python -m venv %USERPROFILE%\correccion-venv` y después
    `%USERPROFILE%\correccion-venv\Scripts\python -m pip install pymupdf`.
 
-   Si lo instala con esas rutas, la IA lo encuentra sola (sección 6.3).
+   Si lo instala con esas rutas, la IA lo encuentra sola (sección 6.3). La protección de privacidad de
+   Claude Code (sección 12) también usa Python: necesita que la orden `python3` o `python` funcione en
+   Terminal o en la ventana de comandos.
 3. **Tesseract** (opcional). Solo hace falta si va a anonimizar las copias: lee el texto de las páginas
    escaneadas y de las imágenes para encontrar nombres. En un Mac con Homebrew:
    `brew install tesseract tesseract-lang`.
@@ -105,8 +116,8 @@ correccion-tareas-ia/            el espacio de trabajo
     │   ├── preguntas_core.md    usted: los ejercicios del libro que cita el enunciado
     │   ├── preguntas_core/      usted: capturas de esos ejercicios (si hay)
     │   ├── politicas.md         los ajustes de esta tarea; la sesión escribe sus respuestas
-    │   ├── grupos_moodle.txt    usted, al final: los números de grupo de Moodle
-    │   ├── estudiantes/         privada. Usted: roster.csv y, al final, hoja_calificaciones.csv
+    │   ├── estudiantes/         privada. Usted: roster.csv y, al final, hoja_calificaciones.csv.
+    │   │                        La sesión añade grupos_moodle.txt al traer las entregas
     │   ├── entregas/            privada: las entregas (las trae la sesión)
     │   ├── anonimizadas/        las copias codificadas que lee la IA
     │   ├── lectura/, lectura2/  las copias preparadas para cada pasada
@@ -152,16 +163,22 @@ sesión las trae a `entregas/` (sección 4).
 Opcionales: `solucion_anterior.pdf`, la solución del año pasado si circula entre los estudiantes, y un
 `curso.json` propio de la tarea (sección 3.4).
 
-Al final, para devolver las notas: `estudiantes/hoja_calificaciones.csv` y, en tareas por grupos,
-`grupos_moodle.txt`. La sesión se los pide cuando llegan a hacer falta.
+Al final, para devolver las notas: `estudiantes/hoja_calificaciones.csv`. La sesión se la pide cuando
+hace falta.
 
 ### 3.4. Ajustes del curso (`curso.json`, opcional)
 
-El `curso.json` del espacio de trabajo vale para todas las tareas. Tiene tres datos, todos opcionales:
-el nombre del curso; el patrón del número de estudiante de su universidad, que se tapa al anonimizar
-(por ejemplo `"u\\d{6}"` para números como u123456); y el tamaño máximo de archivo que acepta su Moodle
-(500 MB por defecto). Si no sabe qué poner, déjelo como viene. Una tarea que necesite otros ajustes
-puede tener su propio `curso.json` en su carpeta, que sustituye entero al del espacio de trabajo.
+El `curso.json` del espacio de trabajo vale para todas las tareas. Sus datos son opcionales: el nombre
+del curso; el patrón del número de estudiante de su universidad, que se tapa al anonimizar (por ejemplo
+`"u\\d{6}"` para números como u123456); el tamaño máximo de archivo que acepta su Moodle (500 MB por
+defecto); y `moodle_decimal`, la coma o el punto de las notas en la hoja de Moodle, solo si el que el
+programa toma de la propia hoja no es el bueno (sección 9). Si no sabe qué poner, déjelo como viene.
+
+La primera vez, la sesión añade dos datos, `cuenta` y `aprobacion_institucional`, con sus respuestas
+sobre la cuenta de Claude (sección 6.1). Ningún programa los usa: sirven para no volver a preguntar.
+
+Una tarea que necesite otros ajustes puede tener su propio `curso.json` en su carpeta, que sustituye
+entero al del espacio de trabajo.
 
 ## 4. Qué bajar de Moodle y dónde ponerlo
 
@@ -180,8 +197,16 @@ Al principio hacen falta dos cosas:
    (la carpeta Descargas sirve). La sesión le pedirá la ruta de esa carpeta: en el Mac, selecciónela en
    Finder y pulse Opción+Comando+C; en Windows, Mayúsculas + clic derecho → «Copiar como ruta». Pegue la
    ruta en el chat; no arrastre la carpeta a la ventana. La sesión trae las entregas a `entregas/` sin
-   duplicados. Las entregas que llegaron por correo van en otra carpeta, también fuera, sin ningún nombre
-   de estudiante en su ruta y con el grupo en el nombre de cada archivo ("S101G6 Tarea 3.pdf").
+   duplicados.
+
+   De los nombres de las carpetas de la descarga salen también los números de grupo de Moodle, que
+   hacen falta al final: la sesión los guarda en `estudiantes/grupos_moodle.txt`. Si un grupo solo
+   envió archivos que los programas no pueden usar (texto en línea de Moodle, .pages, .zip…), queda
+   anotado en `anonimizadas/no_importados.csv` y la sesión le dice qué grupo es: conviértalos a PDF y la
+   sesión los trae otra vez.
+
+   Las entregas que llegaron por correo van en otra carpeta, también fuera, sin ningún nombre de
+   estudiante en su ruta y con el grupo en el nombre de cada archivo ("S101G6 Tarea 3.pdf").
 2. **La lista de clase.** En el curso: **Participantes (Participants)**, filtre por el rol Estudiante,
    muestre todos y, al final de la tabla, **Descargar datos de la tabla como (Download table data as)** →
    **Valores separados por comas (.csv)**. Guárdelo como `roster.csv` en la subcarpeta `estudiantes/` de
@@ -189,7 +214,7 @@ Al principio hacen falta dos cosas:
    tareas corrige. Si los seminarios están en cursos de Moodle distintos, descárguela en cada uno y una
    los archivos.
 
-Al final, para devolver las notas, hacen falta otras dos (la IA se las recordará):
+Al final, para devolver las notas, hace falta una más (la IA se la recordará):
 
 3. **La hoja de calificaciones.** En la configuración de la tarea, active **Hoja de calificaciones fuera
    de línea (Offline grading worksheet)** y, como tipo de retroalimentación, **Archivos de
@@ -197,10 +222,15 @@ Al final, para devolver las notas, hacen falta otras dos (la IA se las recordar�
    **Descargar hoja de calificaciones (Download grading worksheet)**. Guárdela como
    `hoja_calificaciones.csv` en la subcarpeta `estudiantes/` de la tarea. Compruebe que la calificación
    máxima es la de su rúbrica (normalmente 10).
-4. **Los números de grupo de Moodle** (solo en tareas por grupos). Moodle identifica cada grupo con un
-   número interno que no aparece en la lista de clase. En **Participantes → Grupos (Participants →
-   Groups)**, abra la consola del navegador (en Chrome: Opción+Comando+J en Mac, Ctrl+Mayús+J en
-   Windows; la primera vez, escriba `allow pasting`), pegue esta línea y pulse Intro:
+
+Y solo si falta alguno:
+
+4. **Un número de grupo de Moodle.** Moodle identifica cada grupo con un número interno que no aparece
+   en la lista de clase. Normalmente salen de la descarga de las entregas y no tiene que hacer nada. Si
+   al final falta el de algún grupo (uno que entregó solo por correo, por ejemplo), la sesión se lo
+   pide. Entonces, en **Participantes → Grupos (Participants → Groups)**, abra la consola del navegador
+   (en Chrome: Opción+Comando+J en Mac, Ctrl+Mayús+J en Windows; la primera vez, escriba
+   `allow pasting`), pegue esta línea y pulse Intro:
 
    ```
    [...document.querySelectorAll('#groups option')].map(o => o.value + ',' + o.text).join('\n')
@@ -209,51 +239,63 @@ Al final, para devolver las notas, hacen falta otras dos (la IA se las recordar�
    Copie el resultado en un archivo `grupos_moodle.txt` en la carpeta de la tarea. Nunca deduzca un
    número a partir de los demás: un número equivocado manda el PDF de un grupo a otro.
 
-Los grupos tienen que llamarse como `S101 G1` (seminario y número de grupo). Si en su curso se llaman de
-otra forma (101A, por ejemplo), la IA tiene un programa que los convierte; en los ajustes se le pregunta
-cómo se llaman.
+Los grupos tienen que llamarse como `S101 G1` (seminario y número de grupo). Si en su curso se llaman con
+letras (101A, por ejemplo), la comprobación del arranque lo ve en la lista de clase. La sesión le enseña
+cómo los convertiría (A = G1, B = G2… dentro de cada seminario), le pregunta si es correcto y convierte
+la lista de clase antes de traer las entregas. Al final convierte igual la hoja de calificaciones.
 
 ## 5. Los ajustes de la tarea: `politicas.md`
 
-Cada tarea tiene su `politicas.md`, en su carpeta. Es un formulario: cada línea que termina en dos
-puntos espera una respuesta. No hace falta rellenarlo a mano. Al empezar, la sesión le hace las preguntas
-en pantalla (sección 6.1) y escribe cada respuesta en el archivo en cuanto usted contesta. Lo que ya
-tiene respuesta no se vuelve a preguntar. Algunas líneas traen ya una respuesta por defecto (redondeo y
-unidades, respuestas en otro orden, puntos parciales donde los criterios no dicen nada); la sesión las
-enseña en el resumen y usted cambia las que no le convengan. La IA aplica estas reglas; nunca las decide
-ella.
+Cada tarea tiene su `politicas.md`, en su carpeta. Es un formulario: cada línea termina en dos puntos y,
+detrás, la respuesta. No hace falta rellenarlo a mano. La mayoría de las líneas ya traen la respuesta
+recomendada. Al empezar, la sesión le hace cuatro preguntas, le enseña el resto en un resumen y usted
+cambia solo lo que no le convenga (sección 6.1). La IA aplica estas reglas; nunca las decide ella.
+
+Tres tipos de línea:
+
+- **La primera, «Values confirmed by the instructor (date)».** Queda en blanco hasta que usted contesta
+  el resumen; entonces la sesión escribe la fecha. Mientras está en blanco, la comprobación del arranque
+  dice «settings not confirmed yet» (ajustes aún sin confirmar).
+- **Las que dicen «(asked at step N)».** Se dejan en blanco a propósito y se preguntan en ese paso,
+  cuando usted tiene delante lo que hace falta: el plazo de entrega en el paso 8, por ejemplo. La
+  comprobación del arranque las cuenta aparte y no las da por pendientes.
+- **Las demás.** Si una queda en blanco, la sesión la pregunta.
 
 También puede abrirlo y editarlo usted, con cualquier editor de texto. No toque lo que va antes de los
 dos puntos. Si algo no está decidido, escriba "undecided" (sin decidir) y la sesión volverá a preguntar
 en el piloto. Si cambia algo después del arranque, escriba la fecha al lado.
 
-| Sección | Qué se decide |
-|---|---|
-| Set-up | El idioma de los comentarios (castellano, català o English) y el trato; anonimizar o no; quién corrige (usted solo, o con ayudantes y sus seminarios); cómo se contestan las dudas; la escala de la nota |
-| Comments students read | El tono, la extensión, qué dice el comentario de una respuesta correcta, si un comentario puede dar la respuesta, qué palabras no usar |
-| Late work | La penalización (los programas aplican solo una: la mitad de la nota) y quién excusa un retraso |
-| Submissions by e-mail | Cómo se identifica el grupo de una entrega por correo |
-| Students without a group, or in two groups | Qué hacer con un estudiante sin grupo o en dos |
-| Copying and use of AI | Qué cuesta una copia, un copia y pega evidente de una IA y una sospecha de uso de IA; quién decide; el mensaje que leen los estudiantes |
-| General grading rules | Errores arrastrados, resultados sin desarrollo, gráficos, respuestas ilegibles, redondeo y unidades, puntos parciales |
-| Groups named with letters | Si los grupos se llaman con letras y cómo convertirlos |
-| Esta tarea | Lo que es solo de esta tarea: individual o en grupos, plazo, margen, si se aceptan entregas por correo y a qué buzón llegan, si se compara con otra carpeta de la misma tarea |
+| Sección | Qué se decide | Valor recomendado, o cuándo se pregunta |
+|---|---|---|
+| Set-up | El idioma de los comentarios (castellano, català o English) y el trato; anonimizar o no; quién corrige (usted solo, o con ayudantes y sus seminarios); cómo se contestan las dudas; la escala de la nota | Las cuatro primeras, en la primera pantalla; las dudas, en pantalla; la nota, sobre 10 |
+| Comments students read | El tono, la extensión, qué dice el comentario de una respuesta correcta, si un comentario puede dar la respuesta, qué palabras no usar | Neutro y explicativo; una o dos frases; «Correcto.»; sí, con el valor correcto. Se confirma otra vez en el paso 3 |
+| Late work | La penalización (los programas aplican solo una: la mitad de la nota) y quién excusa un retraso | La mitad de la nota; usted |
+| Submissions by e-mail | Cómo se identifica el grupo de una entrega por correo | El grupo en el nombre del archivo |
+| Students without a group, or in two groups | Qué hacer con un estudiante sin grupo o en dos | Se lo pregunta a usted cada vez |
+| Copying and use of AI | Qué cuesta una copia, un copia y pega evidente de una IA y una sospecha de uso de IA; quién decide; el mensaje que leen los estudiantes | Una copia o un copia y pega de IA: un 0 en ese ejercicio; una sospecha: solo un aviso; decide usted. El mensaje, en el paso 7 |
+| General grading rules | Errores arrastrados, resultados sin desarrollo, gráficos, respuestas ilegibles, redondeo y unidades, puntos parciales | Un error arrastrado se penaliza una vez; sin desarrollo, la mitad de los puntos; ilegible, se lo marca a usted. Los gráficos, en el paso 3 |
+| Groups named with letters | Si los grupos se llaman con letras y cómo convertirlos | Como S101 G1; si son letras, se convierten en el paso 0 |
+| Esta tarea | Lo que es solo de esta tarea: individual o en grupos, plazo, margen, si se aceptan entregas por correo y a qué buzón llegan, si se compara con otra carpeta de la misma tarea | Individual o en grupos y el correo, en el paso 1; plazo y margen, en el paso 8; no se compara |
 
 Los títulos están en inglés, y la sesión escribe sus respuestas en inglés, breves. Si las edita usted,
-puede escribirlas en castellano. La IA usa estas respuestas para redactar la rúbrica (cómo se escriben
-los comentarios, qué errores cuestan puntos), así que ahorran tiempo en el piloto.
+puede escribirlas en castellano. Lo que cuesta cada caso de copia o de IA se escribe con estas palabras
+(o su equivalente en castellano o catalán): `that exercise`, `the whole submission`, `half the grade`,
+`a note only`. El programa que prepara las confirmaciones lee esas tres líneas y se para si una que
+necesita está en blanco o dice otra cosa.
 
 ### 5.1. Qué pasa de una tarea a la siguiente
 
-Desde la segunda tarea, la sesión le enseña las decisiones de una tarea anterior, agrupadas por sección,
-y pregunta si las mantiene: «Mantenerlas todas (Recomendado)», «Mantenerlas, pero cambiar algunas» o
-«Empezar de cero». Si hay varias tareas anteriores, pregunta también de cuál copiarlas. Con «cambiar
-algunas», usted marca qué grupos de preguntas quiere repetir: idioma y trato, anonimizar, quién corrige
-y cómo se contestan las dudas, escala y retrasos, copia e IA, reglas de corrección, comentarios, grupos.
-Si corregía con ayudantes, pregunta si siguen siendo los mismos, con los mismos seminarios.
+Desde la segunda tarea, la sesión le enseña en pocas líneas las decisiones de la tarea anterior y hace
+una sola pregunta: «¿Mantenemos las decisiones de la tarea anterior?», con «Mantenerlas todas
+(Recomendado)», «Cambiar algunas» o «Empezar de cero» (los valores recomendados de la plantilla, con la
+primera pantalla). Si hay varias tareas anteriores, pregunta también de cuál copiarlas, y si corregía
+con ayudantes, si siguen siendo los mismos. Con «Cambiar algunas», usted marca qué grupos de preguntas
+quiere repetir: idioma y trato, anonimizar, quién corrige, dudas, escala y retrasos, copia e IA,
+comentarios y reglas de corrección, grupos y estudiantes sin grupo.
 
-Pasa todo menos la última sección, `## Esta tarea`, que empieza siempre en blanco y se pregunta en cada
-tarea. De la tarea anterior solo se lee su `politicas.md`, que no tiene datos de estudiantes. La rúbrica
+Pasa todo menos la última sección, `## Esta tarea`, que empieza siempre en blanco, y la fecha de la
+confirmación, que se vuelve a escribir cuando usted contesta. Lo de `## Esta tarea` se pregunta en su
+paso. De la tarea anterior solo se lee su `politicas.md`, que no tiene datos de estudiantes. La rúbrica
 y las decisiones del piloto son de cada tarea y no pasan a la siguiente.
 
 ## 6. Empezar la corrección
@@ -271,54 +313,83 @@ y las decisiones del piloto son de cada tarea y no pasan a la siguiente.
 
 ### 6.1. Las primeras pantallas
 
-1. **Qué tarea.** La primera vez, las opciones son «Empezar una tarea nueva (Recomendado)» y «Ver antes
+En una primera tarea son unos siete clics, más el nombre de la tarea; desde la segunda, unos tres.
+
+1. **La cuenta** (solo la primera vez en el espacio de trabajo). Dos preguntas, sin opción recomendada:
+   con qué cuenta de Claude va a corregir («Max», «Una cuenta institucional de la universidad (Team,
+   Enterprise, Education)», «Pro» o «API») y si su universidad ha aprobado usarla con trabajos de
+   estudiantes («Sí», «No lo sé» o «No»). Las respuestas se guardan en `curso.json` y no se vuelven a
+   preguntar. Según lo que conteste, la sesión le dice:
+   - con Pro, que corregir una clase consume muchos tokens y probablemente no le bastará; le recomienda
+     Max o una cuenta institucional;
+   - con Pro o Max, que desactive el uso de sus conversaciones para entrenar modelos, en la
+     configuración de privacidad de su cuenta. Anthropic guarda las conversaciones un tiempo limitado, y
+     más tiempo si ese uso está activado; el plazo exacto está en la política de privacidad de Anthropic;
+   - con una cuenta institucional o de la API, que se rige por las condiciones que su universidad (o
+     quien tenga la cuenta) acordó con Anthropic;
+   - con «No lo sé» o «No», que consulte a la oficina de protección de datos de su universidad antes de
+     corregir trabajos reales, y que mientras tanto puede probar la tarea inventada. No le impide seguir:
+     la decisión es suya.
+2. **Qué tarea.** La primera vez, las opciones son «Empezar una tarea nueva (Recomendado)» y «Ver antes
    el ejemplo inventado», que recorre todo el proceso con datos inventados sin tocar nada suyo. Con
    tareas ya empezadas, aparece una opción por tarea, «Continuar «Tarea 1»», con el paso por el que va,
    y «Empezar una tarea nueva».
-2. **El nombre** de una tarea nueva, que usted escribe en el chat. Puede llevar letras, números,
+3. **El nombre** de una tarea nueva, que usted escribe en el chat. Puede llevar letras, números,
    espacios, guiones (-) y guiones bajos (_), hasta 60 caracteres, por ejemplo «Tarea 3». Ni nombres de
    estudiantes, ni las palabras «entregas», «estudiantes» o «final».
-3. **Las decisiones de antes**, desde la segunda tarea (sección 5.1).
-4. **Los archivos.** La sesión crea la carpeta `tareas/<nombre>/`, la abre en Finder o en el Explorador
+4. **Las decisiones de antes**, desde la segunda tarea: la pregunta de la sección 5.1. Con «Mantenerlas
+   todas» no hay más ajustes que contestar ahora.
+5. **Los archivos.** La sesión crea la carpeta `tareas/<nombre>/`, la abre en Finder o en el Explorador
    y le dice qué poner en ella y con qué nombre (sección 3.3). Después pregunta si ya están: «Sí, ya
    están», «Todavía no» (mientras tanto se hacen los ajustes, que no los necesitan) o «Necesito ayuda para
    descargarlos de Moodle».
-5. **La comprobación.** Un programa mira qué archivos hay. La sesión le dice en palabras sencillas qué
+6. **La comprobación.** Un programa mira qué archivos hay. La sesión le dice en palabras sencillas qué
    está, qué falta y qué puede esperar al final, y le recuerda que lo primero es un piloto de 8 a 10
-   copias. Si falta algo que hace falta ya, pregunta: «Ya lo he puesto: comprueba otra vez», «Ayúdame a
-   conseguirlo» o «Seguimos y lo pongo más tarde». También le pide la ruta de la carpeta donde
-   descomprimió las entregas (sección 4).
-6. **Los ajustes**, en siete pantallas de hasta cuatro preguntas cada una:
-   1. el idioma de los comentarios (castellano, català o English); anonimizar o no (sin opción
-      recomendada: lo decide usted, sección 7.1); corregir solo o con asistentes; cómo contestar las
-      dudas, en pantalla una a una o en una tabla de Excel (sección 7.5);
-   2. cómo se dirigen los comentarios a los estudiantes (ustedes, vosotros, tú o usted; en catalán,
-      vosaltres, vostès, tu o vostè; en inglés no se pregunta); sobre cuánto se pone la nota (10 o 100);
-      la penalización por retraso (la mitad de la nota, o ninguna); con asistentes, quién excusa un
-      retraso;
-   3. esta tarea: en grupos o individual; la fecha y hora límite; el margen después de la hora límite;
-      si acepta entregas por correo y a qué buzón llegan;
-   4. copia e IA: qué cuesta una copia de otro grupo o de una solución, un copia y pega evidente de una
-      IA y una simple sospecha de IA; con asistentes, quién decide;
-   5. el mensaje que leerán los estudiantes cuando se confirme una sospecha de IA (la sesión propone
-      uno); qué hacer con un estudiante sin grupo o en dos; cómo se llaman los grupos en Moodle;
-   6. las reglas generales: errores arrastrados, un resultado correcto sin desarrollo, los gráficos,
-      las respuestas ilegibles;
-   7. los comentarios: el tono, la extensión, qué dice el comentario de una respuesta correcta, si
-      puede dar la respuesta correcta.
+   copias. Si falta algo que hace falta ya, pregunta: «Ya lo he puesto: compruébalo otra vez»,
+   «Ayúdame a conseguirlo» o «Seguimos y lo pongo más tarde». También le pide la ruta de la carpeta
+   donde descomprimió las entregas (sección 4). Si la lista de clase tiene los grupos con letras, aquí le
+   pregunta si la conversión es correcta (sección 4).
+7. **La primera pantalla de ajustes** (primera tarea): cuatro preguntas a la vez.
+   1. El idioma de los comentarios (castellano, català o English); el recomendado es el idioma en que
+      usted escribe.
+   2. Anonimizar o no, sin opción recomendada: lo decide usted (sección 7.1).
+   3. Corregir solo o con asistentes. Con asistentes, la sesión le pide después sus nombres y
+      seminarios en el chat (sección 7.6).
+   4. Cómo se dirigen los comentarios a los estudiantes: ustedes, vosotros, tú o usted; en catalán,
+      vosaltres, vostès, tu o vostè. Si los comentarios van en inglés, no se pregunta.
+8. **El resumen.** La sesión le enseña en palabras sencillas, agrupados, los valores recomendados de
+   todo lo demás: las dudas se contestan en pantalla; la nota es sobre 10; una entrega tardía pierde la
+   mitad, y decide usted si un retraso está justificado; una copia de un ejercicio, o un copia y pega
+   evidente de una IA, deja ese ejercicio en 0, y una sospecha de IA es solo un aviso, sin restar
+   puntos; los comentarios son neutros y explicativos, de una o dos frases, dicen «Correcto.» en una
+   respuesta correcta y pueden dar el valor correcto; un error arrastrado se penaliza una vez; un
+   resultado sin el desarrollo vale la mitad de los puntos; una respuesta ilegible se la marca a usted;
+   un estudiante sin grupo se lo pregunta a usted; los grupos se llaman como S101 G1. Después pregunta
+   «¿Usamos estos valores?»: «Sí (Recomendado)» o «Cambiar alguno». Con «Cambiar alguno», usted marca qué
+   grupos quiere cambiar (dudas, escala y retrasos; copia e IA; comentarios y reglas de corrección;
+   grupos y estudiantes sin grupo) y solo se le preguntan esos. Al contestar, la sesión escribe la fecha
+   en `politicas.md` y pasa a traer las entregas.
 
-   Con las decisiones de otra tarea, casi todo está contestado y suele quedar solo la tercera pantalla.
-7. **El resumen.** La sesión le enseña todas las respuestas, marcando las que vienen de otra tarea y las
-   que son por defecto, y los archivos que faltan. Después pregunta «¿Empiezo a traer las entregas?»:
-   «Sí, empieza (Recomendado)», «Quiero cambiar algo» o «Todavía no: lo dejamos aquí».
+Otras preguntas llegan después, en el paso que las necesita:
+
+- **Paso 1, al traer las entregas:** si la tarea es individual o en grupos (la sesión lo deduce de la
+  descarga de Moodle cuando puede, y solo pregunta si no), y si acepta entregas por correo, a qué buzón
+  llegan y en qué carpeta las guardó.
+- **Paso 3, con la rúbrica delante:** los comentarios y las reglas de corrección, para confirmarlos o
+  cambiarlos, y cómo se tratan los gráficos (sin opción recomendada).
+- **Paso 7, con la primera propuesta de copia o sospecha de IA:** el mensaje que leerán los estudiantes.
+  La sesión lo redacta en el idioma de los comentarios y usted lo confirma.
+- **Paso 8, al decidir los retrasos:** la fecha y hora límite y el margen que todavía cuenta como a
+  tiempo.
 
 ### 6.2. Seguir otro día
 
 Pare cuando quiera. Para seguir, abra una sesión nueva en el espacio de trabajo, escriba **/corregir**
 y elija «Continuar «<nombre>»». Si tiene más de tres tareas y la suya no aparece, escriba su nombre en
-«Otro». La sesión comprueba la carpeta, pregunta solo los ajustes que sigan en blanco, le dice por dónde
-va y pregunta: «Seguir en el paso N (Recomendado)», «Revisar antes los ajustes» o «Ver qué falta». Lo ya
-contestado no se vuelve a preguntar, y lo ya corregido no se pierde.
+«Otro». La sesión comprueba la carpeta, pregunta solo los ajustes que sigan en blanco (los de un paso
+posterior esperan a ese paso), le dice por dónde va y pregunta: «Seguir en el paso N (Recomendado)»,
+«Revisar antes los ajustes» o «Ver qué falta». Lo ya contestado no se vuelve a preguntar, y lo ya
+corregido no se pierde.
 
 ### 6.3. Qué Python usa
 
@@ -337,11 +408,12 @@ Claude Code le pide permiso antes de ejecutar una orden o de cambiar un archivo.
   --lista` o a `cd "tareas/Tarea 1" && python -I ../../tools/arranque.py .`; en lugar de `python`
   puede aparecer la ruta de su Python;
 - la prueba de Python, que termina en `-c "import fitz"`;
-- `open "tareas/Tarea 1"` (en Windows, `explorer`), que le abre la carpeta de la tarea;
+- `open "tareas/Tarea 1"` (en Windows, `explorer`), que le abre la carpeta de la tarea, y la apertura de
+  una tabla o de la plantilla de calibración;
 - la orden que trae las entregas, con `--from` y la ruta que usted dio: solo el programa abre esa
   carpeta;
-- los cambios en el `politicas.md` de la tarea, en `correccion/tas.csv` y en las tablas de
-  `correccion/revision/`;
+- los cambios en el `politicas.md` de la tarea, en `curso.json` (solo la primera vez, con su cuenta),
+  en `correccion/tas.csv` y en las tablas de `correccion/revision/`;
 - el arranque de los correctores, uno por copia.
 
 Diga que no si la sesión pide:
@@ -352,8 +424,8 @@ Diga que no si la sesión pide:
   carpeta fuera del espacio de trabajo o añadir una carpeta a la sesión;
 - buscar en internet o subir algo.
 
-La configuración del espacio de trabajo ya bloquea los accesos a las carpetas privadas, pero conviene
-saberlo.
+La configuración del espacio de trabajo ya bloquea la mayoría de estos accesos (sección 12), pero
+conviene saberlo.
 
 Puede escribirle a la IA en castellano, como a un colega: "corrige solo los seminarios S101 y S102",
 "el ejercicio 3 no cuenta", "explícame esta duda".
@@ -365,15 +437,16 @@ la IA no avanza sin su respuesta.
 
 | Paso | Qué pasa | Qué le pregunta a usted |
 |---|---|---|
-| 0. Arranque | Crea o retoma la carpeta de la tarea, comprueba los archivos y hace los ajustes | Las pantallas de la sección 6 |
-| 1. Importar | Trae las entregas de Moodle y del correo a `entregas/`, sin duplicados | Qué hacer con un archivo apartado (mismo nombre, distinto tamaño) y con lo que señale la prueba previa |
+| 0. Arranque | Crea o retoma la carpeta de la tarea, comprueba los archivos, convierte los grupos con letras de la lista de clase y hace los ajustes | Las pantallas de la sección 6.1 |
+| 1. Importar | Trae las entregas de Moodle y del correo a `entregas/`, sin duplicados, y guarda los números de grupo de Moodle | Individual o en grupos, si no lo deduce; si acepta entregas por correo; qué hacer con un archivo apartado (mismo nombre, distinto tamaño) y con lo que señale la prueba previa |
 | 2. Codificar | Da a cada entrega un código y su grupo; anonimiza si usted lo eligió | El grupo de cada copia que no pudo averiguar, y cómo lo sabe; los grupos de la lista sin entrega; si anonimiza, los nombres que usted vea sin tapar |
-| 3. Rúbrica | Redacta la rúbrica y un informe sobre los criterios (qué es ambiguo, qué es costoso de corregir) | Una pregunta por cada punto del informe que necesite su decisión; después, «¿Confirmas la rúbrica?» |
-| 4. Piloto | Corrige 8 a 10 copias variadas | Si le valen las copias elegidas; cada duda; la aprobación: «Apruebo: corregimos toda la clase», «Repetimos el piloto con la rúbrica corregida» o «Quiero revisar algo más» |
+| 3. Rúbrica | Redacta la rúbrica y un informe sobre los criterios (qué es ambiguo, qué es costoso de corregir) | Una pregunta por cada punto del informe que necesite su decisión; los comentarios, las reglas y los gráficos; después, «¿Confirma la rúbrica?» |
+| 4. Piloto | Elige 8 a 10 copias variadas; usted califica tres a ciegas; corrige el piloto y compara | Si le valen las copias elegidas; su nota en la plantilla de calibración; cada duda; la aprobación: «Apruebo: corregimos toda la clase», «Repetimos el piloto con la rúbrica corregida» o «Quiero revisar algo más» |
 | 5. Primera pasada | Corrige el resto, un corrector por copia, por tandas | Nada (puede tardar) |
 | 6. Segunda pasada | Solo si hace falta: aplica sus reglas nuevas a las copias ya corregidas | Hacerla o saltarla, con la razón de la opción recomendada |
-| 7. Revisión final | Le pasa las dudas que quedan y propone qué hacer con las posibles copias y usos de IA | Cada duda; cada propuesta de copia o IA; dos o tres copias sin dudas elegidas al azar, para que las mire; qué grupos entregaron tarde y pierden la mitad |
-| 8. Devolución | Prepara la hoja de calificaciones y los ZIP para Moodle, y lo comprueba todo | La conversión de los grupos con letras, la escala si no es sobre 10, el grupo de prueba, cada línea CHECK; luego usted sube los archivos |
+| 7. Revisión final | Le pasa las dudas que quedan y la lista de auditoría, y propone qué hacer con las posibles copias y usos de IA | Cada duda y cada fila de la auditoría, con la página; cada propuesta de copia o IA, sin opción recomendada; el mensaje de IA, la primera vez; qué grupos entregaron tarde y pierden la mitad |
+| 8. Devolución | Prepara la hoja de calificaciones y los ZIP para Moodle, y lo comprueba todo | La fecha límite y el margen; la escala si no es sobre 10; el grupo de prueba; cada línea CHECK; luego usted sube los archivos |
+| Después | Borra las copias que dejó la corrección | Cuándo borrarlas (sección 9.1) |
 
 ### 7.1. Anonimizar o no
 
@@ -395,16 +468,33 @@ La IA convierte sus criterios en una lista de comprobaciones ("checks"). Cada un
 lista corta de errores típicos, cada error con su nota y la frase que leerá el estudiante. Así, dos copias
 con el mismo error reciben la misma nota y el mismo comentario. La IA también escribe
 `correccion/auditoria.md`, un informe sobre los criterios que señala lo ambiguo y las preguntas que
-costará corregir (gráficos, letra manuscrita). Le pregunta cada punto que necesita su decisión y después
-si confirma la rúbrica.
+costará corregir (gráficos, letra manuscrita). Le pregunta cada punto que necesita su decisión. Con la
+rúbrica delante, le enseña otra vez el estilo de los comentarios y las reglas de corrección de
+`politicas.md`, para que los confirme o los cambie, y le pregunta cómo tratar los gráficos. Después, si
+confirma la rúbrica.
 
 ### 7.3. El piloto
 
-La IA elige 8 a 10 copias que cubren lo que va a traer la clase, le pregunta si le valen y las corrige.
-Le enseña cada duda y cada caso que la rúbrica no preveía. Usted decide, y sus decisiones se guardan como
-reglas generales en `correccion/decisiones.md` ("en el apartado 2b se juzga con los números del propio
-grupo"), no como notas sueltas. Después del piloto, la rúbrica queda congelada: un cambio posterior es
-una regla nueva, con fecha, que se aplica a todos.
+La IA elige 8 a 10 copias que cubren lo que va a traer la clase y le pregunta si le valen.
+
+Antes de corregirlas, le pide que califique usted tres de ellas a ciegas. Prepara una tabla,
+`correccion/calibracion/plantilla.csv`, con una fila por copia y apartado, y se la abre. Usted abre cada
+copia (la columna `archivo` dice cuál), lee qué pide el apartado (`que`) y qué notas admite (`valores`),
+y escribe su nota en la columna `mi_nota` (con coma o con punto: 0,75). La columna `nota_mia` es para una
+nota suya, si quiere. Lo hace antes de ver nada de lo que escribió la IA: por eso la comparación vale
+algo. Guarde, cierre la tabla y avise. Si prefiere saltarse este paso, puede, y entonces no hay
+comparación.
+
+Después la IA corrige el piloto y compara sus notas con las de los correctores: en qué apartados
+coinciden y cada diferencia, separando las que el corrector marcó como duda de las que no (esas son las
+que la revisión no vería). Le enseña cada duda y cada caso que la rúbrica no preveía. Usted decide, y sus
+decisiones se guardan como reglas generales en `correccion/decisiones.md` ("en el apartado 2b se juzga
+con los números del propio grupo"), no como notas sueltas.
+
+La pregunta de aprobación trae el resultado de la comparación y las dudas que quedan. Al aprobar, la
+sesión lo deja anotado (`correccion/piloto_aprobado.json`). Hasta entonces, el programa que reparte las
+tandas solo da copias del piloto y se niega a dar el resto de la clase. Después del piloto, la rúbrica
+queda congelada: un cambio posterior es una regla nueva, con fecha, que se aplica a todos.
 
 ### 7.4. La primera pasada
 
@@ -413,28 +503,40 @@ programas comprueban tres cosas: que las cifras esperadas aparecen en las copias
 saltó un apartado, y qué copias se parecen entre sí o a la solución, o tienen rastros de IA. Si la sesión
 se interrumpe, la siguiente continúa donde se quedó.
 
+Las dudas no lo cubren todo: un corrector puede equivocarse sin dudar. Por eso, después de la pasada
+cuyas notas reciben los estudiantes, un programa prepara una lista de auditoría
+(`correccion/revision/auditoria.csv`) con las copias que conviene mirar a mano: donde las cifras
+esperadas y la nota no cuadran, un ejemplo de cada código de error usado en cada apartado, una muestra al
+azar de copias sin dudas y las copias que se quedan cerca del aprobado. La sesión se la pasa como las
+dudas, fila a fila y con la página delante, y aplica lo que usted decida.
+
 ### 7.5. Las dudas: en pantalla o en una tabla
 
 Las dudas de los correctores se contestan dos veces: en el piloto y en la revisión final. Primero van
 por casos, que agrupan las dudas iguales (mismo apartado, mismo tipo de duda, misma propuesta); después,
-copia por copia, lo que quede. En la primera pantalla de ajustes usted eligió cómo contestarlas:
+copia por copia, lo que quede. Cómo contestarlas está en `politicas.md`: por defecto, en pantalla.
 
-- **En pantalla, una a una.** La sesión le pregunta cada caso: el apartado, el tipo de duda, cuántas
-  copias y las razones de los correctores en una frase. Las opciones son aceptar la propuesta (la
-  recomendada), otro valor o «Decidir copia por copia». Si elige algo distinto de aceptar, la sesión
-  redacta la regla general a partir de su respuesta y le pide que la confirme. Para una duda de una sola
-  copia, las opciones son mantener la nota (la recomendada), otro valor o «Dejar para luego».
+- **En pantalla, una a una.** Antes de cada pregunta, la sesión le enseña la página de la copia de la que
+  trata (una imagen que hace un programa a partir de la copia codificada). Sin anonimizar, esas imágenes
+  llevan los nombres escritos en la copia: la sesión se lo avisa una vez y nunca repite un nombre. Luego
+  le pregunta cada caso: el apartado, el tipo de duda, cuántas copias y las razones de los correctores en
+  una frase. Las opciones son aceptar la propuesta (la recomendada), otro valor o «Decidir copia por
+  copia». Si elige algo distinto de aceptar, la sesión redacta la regla general a partir de su respuesta y
+  le pide que la confirme. Para una duda de una sola copia, las opciones son mantener la nota (la
+  recomendada), otro valor o «Dejar para luego».
 - **En una tabla.** La sesión le dice dónde está el archivo (un .csv en `correccion/revision/`, que se
-  abre con Excel o LibreOffice) y se ofrece a abrirlo. En la tabla de casos, en la columna `decision`
-  escriba `ok` (acepta la propuesta), una nota (`0,5`), `full`, `half` o `none`, o `copia` para decidir
-  ese caso copia por copia; un código de error va en `fallo`. Si cambia la propuesta, escriba en `regla`
-  la regla general, tal como debería aplicarla un corrector. La tabla copia por copia se rellena igual,
-  con `decision`, `fallo` y, donde la tabla lo pida, `comentario`. Guarde, cierre la tabla y avise a la
-  sesión.
+  abre con Excel o LibreOffice) y se ofrece a abrirlo, y también las imágenes de las páginas. En la tabla
+  de casos, en la columna `decision` escriba `ok` (acepta la propuesta), una nota (`0,5`), `full`,
+  `half` o `none`, o `copia` para decidir ese caso copia por copia; un código de error va en `fallo`. Si
+  cambia la propuesta, escriba en `regla` la regla general, tal como debería aplicarla un corrector. La
+  tabla copia por copia y la de auditoría se rellenan igual, con `decision`, `fallo` y, donde la tabla lo
+  pida, `comentario`. Guarde, cierre la tabla y avise a la sesión.
 
 En los dos casos sus respuestas quedan escritas en la tabla y las aplica un programa. El programa
 comprueba cada fila contra la rúbrica, no cambia nada si una fila está mal (la sesión le vuelve a
-preguntar por esas filas) y guarda una copia de seguridad y un registro. Nada se decide solo por el chat.
+preguntar por esas filas) y guarda una copia de seguridad y un registro. Después escribe cada nota que ha
+cambiado, con su nota anterior y la nueva: léala. Si casi todas las filas mantuvieron la propuesta del
+corrector, avisa, y conviene mirar usted unas cuantas copias. Nada se decide solo por el chat.
 
 ### 7.6. Solo o con ayudantes
 
@@ -446,8 +548,8 @@ también en una línea. La sesión lo guarda en `correccion/tas.csv`. Entonces:
 
 - cada asistente recibe sus propias tablas, con las dudas de sus seminarios, y las contesta en pantalla
   o en la tabla;
-- la sesión pregunta además quién excusa un retraso y quién decide sobre una posible copia (usted, cada
-  asistente en sus seminarios, o los dos);
+- el resumen dice también quién excusa un retraso y quién decide sobre una posible copia (usted, por
+  defecto; puede cambiarlo a cada asistente en sus seminarios, o los dos);
 - la rúbrica y `decisiones.md` son los mismos para todos, y quedan congelados después del piloto;
 - ninguna decisión viaja por correo ni por chat: todas pasan por las tablas.
 
@@ -456,9 +558,16 @@ también en una línea. La sesión lo guarda en `correccion/tas.csv`. Entonces:
 La IA no acusa a nadie. Revisa las señales de los programas y las páginas, y propone, grupo por grupo,
 una de tres cosas: `COPIA` (copiado de otro grupo o de una solución), `COPIA_IA` (copia y pega evidente
 de una IA) o `AVISO_IA` (sospecha de uso de IA; por defecto, solo una nota, sin perder puntos). Usted
-confirma o rechaza cada propuesta, en pantalla o en la tabla (columna `confirmar`: `ok` o `no`). Lo que
-cuesta cada caso es lo que dice `politicas.md`. En los casos de IA, el estudiante solo lee el mensaje
-estándar de `politicas.md`; en una `COPIA` confirmada, el mensaje que usted confirma.
+confirma o rechaza cada propuesta, en pantalla o en la tabla (columna `confirmar`: `ok` o `no`). En
+pantalla ve la evidencia y la página citada, y ninguna opción viene marcada como recomendada: decide
+usted a partir de lo que ve.
+
+Lo que cuesta cada caso es lo que dice `politicas.md` (sección 5); la sesión le dice cuánto cuesta antes
+de que confirme. La primera vez que propone un `COPIA_IA` o un `AVISO_IA`, redacta el mensaje estándar en
+el idioma de los comentarios y le pide que lo confirme. En los casos de IA, el estudiante solo lee ese
+mensaje; en una `COPIA` confirmada, el mensaje que usted confirma. Cada confirmación queda anotada en
+`correccion/copias_confirmadas.csv`, y la comprobación final verifica que se aplicó como dice
+`politicas.md`.
 
 ### 7.8. Opciones que puede pedir
 
@@ -487,11 +596,16 @@ Al terminar, la carpeta de la tarea (`tareas/<nombre>/`) tiene:
 
 Antes de que usted suba nada, la IA ejecuta una comprobación final. Imprime una línea por comprobación:
 OK, CHECK (algo que usted debe confirmar, como un grupo puesto a mano) o FAIL (algo que hay que arreglar).
-La sesión le pregunta por cada CHECK. No suba nada mientras haya un FAIL.
+La última comprueba que cada copia o aviso de IA que usted confirmó se aplicó como dice `politicas.md`. La
+sesión le pregunta por cada CHECK. No suba nada mientras haya un FAIL.
 
 `final/` y `estudiantes/` tienen los nombres de los estudiantes. Puede abrirlas usted; la IA no.
 
 ## 9. Subirlo a Moodle
+
+Las notas van en la hoja con la coma o el punto decimal que usa la propia hoja (10,00 o 10.00). El
+programa dice cuál ha usado y por qué. Si no es el bueno para su Moodle, la sesión puede fijarlo con
+`moodle_decimal` en `curso.json` (sección 3.4). El ZIP de prueba sirve también para comprobarlo.
 
 En la tarea de Moodle, **Ver todos los envíos** → **Acción de calificación**, en este orden:
 
@@ -499,7 +613,8 @@ En la tarea de Moodle, **Ver todos los envíos** → **Acción de calificación*
    `final/moodle/calificaciones.csv` de la tarea. Marque **Permitir actualizar los registros que han
    sido modificados más recientemente en Moodle que en la hoja de cálculo (Allow updating records that
    have been modified more recently in Moodle than in the spreadsheet)**. Sin esa casilla, Moodle se salta
-   a muchos estudiantes sin avisar. La vista previa debe mostrar solo a los estudiantes de sus grupos.
+   a muchos estudiantes sin avisar. La vista previa debe mostrar solo a los estudiantes de sus grupos, y
+   las notas bien leídas (8,5 y no 85).
 2. **El ZIP de prueba.** **Subir múltiples archivos de retroalimentación en un ZIP (Upload multiple
    feedback files in a zip)**, con `retroalimentacion_prueba.zip`. Antes de guardar, Moodle muestra
    quién recibe cada archivo: compruebe que son los estudiantes del grupo de prueba.
@@ -508,6 +623,30 @@ En la tarea de Moodle, **Ver todos los envíos** → **Acción de calificación*
    su archivo.
 
 Subir dos veces el mismo archivo no hace daño.
+
+### 9.1. Limpiar al terminar
+
+La corrección deja copias del trabajo de los estudiantes en varios sitios. Cuando las notas y los PDF ya
+están en Moodle y ha pasado el plazo de reclamaciones, no hacen falta. La sesión ejecuta primero una
+prueba que no borra nada y le enseña la lista de lo que borraría. Después pregunta: «Más adelante, cuando
+acabe el plazo de reclamaciones (Recomendado)» o «Sí, bórralas ya».
+
+- **Lo que se borra:** las copias codificadas y los archivos de lectura (`anonimizadas/`, `lectura/`,
+  `lectura2/`; sin anonimizar, las copias codificadas llevan los nombres), y en `correccion/` las imágenes
+  de las páginas, las copias comentadas, la comprobación de cifras y las señales de copia (citan el texto
+  de las copias) y los archivos de los correctores con sus copias de seguridad (citan las respuestas).
+- **Lo que se queda:** `correccion/notas.csv`, las decisiones, las tablas de revisión y de copias, el
+  resto de `correccion/`, los archivos de la tarea y `entregas/`, `estudiantes/` y `final/`, que el
+  programa no abre. Si no encuentra la hoja ya preparada para Moodle, se para.
+- **Los registros de Claude Code.** Claude Code guarda en el ordenador una transcripción de cada sesión,
+  con todo lo que leyeron la sesión y los correctores; sin anonimizar, también los nombres. Hacen falta
+  durante la corrección (con ellas se comprueba que ningún corrector se saltó nada), así que se borran
+  solo después. La sesión le da la orden, con `--borrar-registros`, y usted la ejecuta en Terminal con
+  Claude Code cerrado, porque la transcripción de la sesión abierta está entre ellas. Solo se borran las
+  de esta tarea.
+
+La carpeta donde descomprimió la descarga de Moodle y la de las entregas por correo no las conoce el
+programa: bórrelas usted.
 
 ## 10. Probar primero con la tarea de ejemplo
 
@@ -522,9 +661,9 @@ vez que se ejecuta, borra y rehace esa carpeta, pero solo si la creó él.
 
 Hay dos formas de probarlo:
 
-- **Sin correctores de IA, en un minuto.** En la primera pantalla de `/corregir`, elija «Ver antes el ejemplo
-  inventado»: la sesión ejecuta el programa y le cuenta qué hizo cada paso. También puede ejecutarlo
-  usted en Terminal, dentro del espacio de trabajo:
+- **Sin correctores de IA, en un minuto.** En la pantalla de la tarea de `/corregir`, elija «Ver antes
+  el ejemplo inventado»: la sesión ejecuta el programa y le cuenta qué hizo cada paso. También puede
+  ejecutarlo usted en Terminal, dentro del espacio de trabajo:
 
   ```bash
   ~/correccion-venv/bin/python -I ejemplo/probar.py
@@ -563,13 +702,27 @@ Hay dos formas de probarlo:
   pararse. Ciérrela y abra una sesión local nueva eligiendo la carpeta del espacio de trabajo. No se
   pierde nada.
 - **La IA dice que falta un archivo.** Revise el nombre exacto y la carpeta (sección 3.3), y elija «Ya
-  lo he puesto: comprueba otra vez».
+  lo he puesto: compruébalo otra vez».
 - **La orden que trae las entregas se bloquea.** Si la ruta de la carpeta donde descomprimió la descarga
   contiene «entregas», «estudiantes» o «final/», las reglas de privacidad rechazan la orden. Cambie el
   nombre de esa carpeta y dé la ruta nueva.
+- **Un grupo envió archivos que no se pueden usar.** La sesión le dice qué grupo (queda en
+  `anonimizadas/no_importados.csv`). Convierta sus archivos a PDF, déjelos en una carpeta fuera del
+  espacio de trabajo y la sesión los trae.
+- **El programa que reparte las tandas no da el resto de la clase.** Es lo esperado mientras el piloto
+  no esté aprobado (sección 7.3).
+- **El programa de copias e IA se para.** Una de las líneas de coste de `politicas.md` está en blanco o
+  dice algo que no entiende. La sesión se la pregunta (sección 5).
+- **Un programa falla con un error.** Por privacidad, solo dice el tipo de error. Para ver el detalle,
+  pida a la sesión que repita la orden con `CORRECCION_DEBUG=1` delante; el detalle se queda en su
+  ordenador.
+- **La protección de privacidad bloquea una orden.** Es lo que tiene que hacer con un listado o una
+  búsqueda en las carpetas de las tareas. La sesión debe usar el programa que indica la guía, no buscar
+  otra forma.
 - **La sesión se cortó.** Abra una nueva en el espacio de trabajo, escriba /corregir y elija «Continuar».
   Las correcciones hechas no se pierden.
-- **Se acabó el límite de uso de su cuenta.** Espere y continúe; la IA retoma las copias que faltan.
+- **Se acabó el límite de uso de su cuenta.** Espere y continúe; la IA retoma las copias que faltan. Si
+  le pasa a menudo con una cuenta Pro, vea la sección 2.
 - **Un grupo no aparece o sale con el grupo equivocado.** Dígaselo a la sesión, con cómo lo sabe. Ella lo
   escribe en `anonimizadas/grupos.csv` de la tarea, con la fuente en la columna `fuente` ("a mano:
   Moodle, 5 nov"), nunca con un nombre.
@@ -581,14 +734,27 @@ Hay dos formas de probarlo:
 - La IA nunca abre `entregas/`, `estudiantes/` ni `final/`, en ninguna tarea. Lo dicen las reglas del
   espacio de trabajo, y Claude Code lo bloquea con `.claude/settings.json`, pero solo si la sesión empieza
   en el espacio de trabajo.
-- El bloqueo no impide que la sesión escriba y ejecute un programa propio, y en Windows nada lo bloquea a
-  nivel del sistema. Las reglas son instrucciones que la IA sigue, no una caja cerrada.
+- Además, antes de cada orden y de cada búsqueda, Claude Code pasa por un programa de guardia
+  (`tools/guardia.py`). Bloquea los listados y las búsquedas que recorren carpetas enteras (`find`,
+  `tree`, `ls -R`, `grep -r` y parecidos), los comodines (`*`) dentro de `tareas/` y las búsquedas de la
+  propia IA dentro de `tareas/`. Necesita que `python3` o `python` funcione en el ordenador; si no
+  encuentra ninguno, no puede ejecutarse y esa protección no actúa (quedan las demás).
+- Estos bloqueos no impiden que la sesión escriba y ejecute un programa propio, y en Windows nada lo
+  bloquea a nivel del sistema. Las reglas son instrucciones que la IA sigue, no una caja cerrada.
 - Todo el trabajo de los estudiantes está en `tareas/`. Si usa git, esa carpeta está excluida y nunca se
   sube.
 - Las copias codificadas se envían al proveedor del modelo (Anthropic) para corregirlas. Sin anonimizar,
   llevan los nombres que los estudiantes escribieron en ellas. Consulte las normas de su universidad antes
-  de usarlo con entregas reales.
-- Los correctores se equivocan, sobre todo con gráficos y letra manuscrita. Por eso existen el piloto, las
-  dudas y su revisión.
+  de usarlo con entregas reales; si no sabe si lo permiten, pregunte a su oficina de protección de datos.
+- Este proceso consume muchos tokens. Con una cuenta Claude Pro probablemente no tendrá suficientes; se
+  recomienda una cuenta Max o una cuenta institucional de su universidad (Team, Enterprise o
+  Education). Las cuentas institucionales se rigen por las condiciones sobre los datos que su universidad
+  acordó con Anthropic. Las personales (Pro, Max) se rigen por las condiciones de consumidor: desactive
+  el uso de sus conversaciones para entrenar modelos; Anthropic guarda las conversaciones más tiempo si
+  está activado, y el plazo está en su política de privacidad.
+- Al terminar quedan copias de los trabajos en el ordenador, también en los registros de Claude Code.
+  Bórrelas cuando acabe el plazo de reclamaciones (sección 9.1).
+- Los correctores se equivocan, sobre todo con gráficos y letra manuscrita. Por eso existen el piloto, la
+  calibración, las dudas, la auditoría y su revisión.
 - Las señales de copia y de IA son pistas, no pruebas.
 - Solo se ha probado con Claude Code y con Moodle en castellano.

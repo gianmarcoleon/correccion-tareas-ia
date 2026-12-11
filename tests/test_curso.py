@@ -177,6 +177,28 @@ def test_policies(tmp):
           code == 0 and line and line[0].split()[0] == "CHECK" and "1 items still blank" in line[0])
     check("arranque.py writes nothing into politicas.md",
           open(os.path.join(task, "politicas.md"), encoding="utf-8").read() == "# Policies\n\n- Deadline: Friday\n- Tone:\n")
+    write(os.path.join(task, "politicas.md"), "# Policies\n\n## Set-up\n\n- Values confirmed by the instructor (date):\n"
+          "- Language:\n- Grade scale: out of 10\n- Deadline (asked at step 8):\n- Graphs (asked at step 3):\n")
+    code, out = run(os.path.join(WS_TOOLS, "arranque.py"), task)
+    line = [x for x in out.splitlines() if "politicas.md" in x]
+    check("arranque.py: a new task's settings reported as not confirmed, not as a count of blanks",
+          code == 0 and line and line[0].split()[0] == "CHECK" and "settings not confirmed yet" in line[0]
+          and "1 items blank" in line[0])
+    check("arranque.py: items asked at a later step are not counted as blank",
+          "2 asked later, at their step (step 3: 1, step 8: 1)" in line[0])
+    write(os.path.join(task, "politicas.md"), "# Policies\n\n- Values confirmed by the instructor (date): 3 March 2026\n"
+          "- Language: català\n- Deadline (asked at step 8):\n")
+    code, out = run(os.path.join(WS_TOOLS, "arranque.py"), task)
+    line = [x for x in out.splitlines() if "politicas.md" in x]
+    check("arranque.py: confirmed, nothing blank but a later item: OK, with the date",
+          code == 0 and line and line[0].split()[0] == "OK" and "settings confirmed 3 March 2026" in line[0]
+          and "1 asked later" in line[0])
+    tpl = os.path.join(WS, "tareas", "fresh")
+    write(os.path.join(tpl, "politicas.md"), open(os.path.join(WS, "plantillas", "politicas.md"), encoding="utf-8").read())
+    code, out = run(os.path.join(WS_TOOLS, "arranque.py"), tpl)
+    line = [x for x in out.splitlines() if "politicas.md" in x]
+    check("arranque.py on the template: not confirmed, only the start-up screen's items blank",
+          line and "settings not confirmed yet" in line[0] and "5 items blank" in line[0])
     code, out = run(os.path.join(WS_TOOLS, "arranque.py"), os.path.join(tmp, "outside"))
     check("arranque.py stops on a folder outside tareas/", code == 1 and "not a task folder" in out)
     code, out = run(os.path.join(WS_TOOLS, "arranque.py"), WS)

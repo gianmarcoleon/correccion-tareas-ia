@@ -5,7 +5,9 @@ from the workspace (the folder that holds tools/ and GRADING_GUIDE.md):
     python -I tools/nueva_tarea.py "<name>" --desde "<task>" the same, with the policies of an earlier
                                                              task: every section of its politicas.md
                                                              but "## Esta tarea", which comes blank
-                                                             from the template
+                                                             from the template, and with the item
+                                                             "Values confirmed by the instructor
+                                                             (date)" blank
     python -I tools/nueva_tarea.py "<name>" --existe-ok      for a folder that already exists: adds
                                                              only what it lacks, overwrites nothing
     python -I tools/nueva_tarea.py --lista                   the existing tasks and how far each has got
@@ -31,6 +33,12 @@ template; --decisiones prints them, item and answer one per line, under their se
 the session can show them before asking whether to keep them. Of the earlier task only its
 politicas.md is read: it holds no student data.
 
+The confirmation. The template's first item, "Values confirmed by the instructor (date):", stays
+blank until the instructor answers the start-up's summary screen; the session then writes the
+date. With --desde it comes blank too (and is added, if the earlier task's file is of an older form
+without it), so that arranque.py reports the settings as not confirmed until the instructor says
+whether to keep them for the new task.
+
 --lista prints, for each folder in tareas/, its name and the progress arranque.py reports. It
 reads only anonimizadas/, rubrica.json and correccion/ of each task: never entregas/,
 estudiantes/ or final/, and nothing below the first level of tareas/ besides those.
@@ -47,6 +55,7 @@ import espacio
 sys.stdout.reconfigure(encoding="utf-8")
 FOLDERS = ("entregas", "estudiantes", "correccion", "preguntas_core")
 OWN = "## Esta tarea"                          # the section that belongs to one assignment only
+CONFIRMED = re.compile(r"^(- Values confirmed by the instructor\b[^:]*:).*$")   # blank in every new task
 HEADING = re.compile(r"^#{1,2}(?!#)\s")        # a section starts at a "# " or "## " line
 # What goes where (names only): the same list as ARRANQUE.md, which says how to get each one.
 FILES = [
@@ -120,7 +129,31 @@ def carried_over(earlier, template):
         note = ("the earlier task's politicas.md had no section %r (an older form): it was added blank "
                 "from the template, and the rest copied as it was; check the items that belong to one "
                 "assignment only (deadline, e-mail…), which may be in it" % OWN)
-    return "\n".join(out).rstrip("\n") + "\n", note
+    return "\n".join(unconfirmed(out, template)).rstrip("\n") + "\n", note
+
+
+def unconfirmed(lines, template):
+    """The lines of a new task's politicas.md with the item "Values confirmed by the instructor
+    (date)" blank: emptied if the earlier task had it, added after the first "## " heading (as in
+    the template) if it did not and the template has it."""
+    found = False
+    out = []
+    for line in lines:
+        m = CONFIRMED.match(line)
+        if m:
+            found = True
+            line = m.group(1)
+        out.append(line)
+    tpl = [m.group(1) for m in (CONFIRMED.match(t) for t in template.splitlines()) if m]
+    if found or not tpl:
+        return out
+    for i, line in enumerate(out):
+        if line.startswith("## "):
+            j = i + 1
+            while j < len(out) and not out[j].strip():
+                j += 1
+            return out[:j] + [tpl[0]] + out[j:]
+    return out
 
 
 def items(lines):
@@ -235,6 +268,11 @@ def create(name, exist_ok, desde=None):
     print("Created: %s" % (", ".join(made) if made else "nothing (it had everything)"))
     if note:
         print("Note: " + note)
+    if any(m.startswith("politicas.md") for m in made):
+        print("politicas.md: %s" % (
+            "the earlier task's decisions, not yet confirmed for this one (the start-up asks whether to keep them)"
+            if source else "the template's defaults; the start-up asks the rest in one screen and writes the "
+            "date the instructor confirms them"))
     print()
     print("Put these files in it, with exactly these names:")
     width = max(len(f) for f, _ in FILES)

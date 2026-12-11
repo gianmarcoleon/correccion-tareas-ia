@@ -109,7 +109,8 @@ def test_desde():
     check("the template has the section '## Esta tarea'", "\n## Esta tarea\n" in tpl)
     earlier = os.path.join(WS, "tareas", "Antes")
     os.makedirs(earlier)
-    text = ("# Policies\n\nIntro.\n\n## Set-up\n\n- Language of the comments: català\n- Who grades: only me\n"
+    text = ("# Policies\n\nIntro.\n\n## Set-up\n\n- Values confirmed by the instructor (date): 1 February 2026\n"
+            "- Language of the comments: català\n- Who grades: only me\n"
             "- Grade scale:\n\n## Copying and use of AI\n\n- The message students read: \"Un missatge.\"\n"
             "  continued on the next line\n\n## Esta tarea\n\n- Deadline: 1 March, 23:59\n"
             "- Anything else decided for this assignment only: no e-mail\n")
@@ -122,6 +123,9 @@ def test_desde():
           "- Language of the comments: català" in new and "- Who grades: only me" in new and "Un missatge." in new)
     check("--desde: '## Esta tarea' comes blank from the template",
           "1 March" not in new and "no e-mail" not in new and new.split("\n## Esta tarea\n")[-1].strip() == tpl.split("\n## Esta tarea\n")[-1].strip())
+    check("--desde: the date of the confirmation comes blank",
+          "\n- Values confirmed by the instructor (date):\n" in new and "1 February" not in new)
+    check("--desde: the session is told the decisions are not yet confirmed", "not yet confirmed" in out)
     check("--desde: nothing but politicas.md copied", not os.listdir(os.path.join(WS, "tareas", "Despues", "entregas")))
     code, out = run("nueva_tarea.py", "Otra", "--desde", "No existe")
     check("--desde an unknown task is refused", code == 1 and "No task named" in out
@@ -132,6 +136,8 @@ def test_desde():
     new = read(os.path.join(WS, "tareas", "Nueva", "politicas.md"))
     check("--desde an older politicas.md: copied, '## Esta tarea' added blank, with a note",
           code == 0 and "Note:" in out and "- Deadline: Monday" in new and "\n## Esta tarea\n" in new)
+    check("--desde an older politicas.md: the confirmation item added blank under its first section",
+          "## Late work\n\n- Values confirmed by the instructor (date):\n- Deadline: Monday" in new)
     code, out = run("nueva_tarea.py", "--decisiones", "Antes")
     check("--decisiones: section headings and items with their answers",
           code == 0 and "## Set-up" in out and "- Language of the comments: català" in out

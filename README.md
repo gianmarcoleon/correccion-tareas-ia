@@ -62,7 +62,13 @@ A short summary in Spanish is at the end ([Resumen en castellano](#resumen-en-ca
 - Microsoft Word or LibreOffice, only if students submit `.docx` files, which are converted to PDF.
 - A Moodle course, for the last step. Any other LMS works up to the point where grades are handed back;
   the upload files are Moodle's formats.
-- In your Claude account's privacy settings, turn off the use of your chats for training.
+- A Claude account with room for many tokens. This process uses a lot of tokens. A Claude Pro account
+  will probably not be enough; we recommend a Max account or an institutional account from your
+  university (Team, Enterprise or Education). Institutional accounts also come under different data
+  terms (see [Privacy model](#privacy-model)). The start-up asks which account you use, once per
+  workspace.
+- On a personal account (Pro or Max), turn off the use of your chats for training in your Claude
+  account's privacy settings.
 
 In the course where this was developed, both grading passes together cost about $0.45 per copy at API
 prices with Sonnet as the grader, against $1.40 to $1.60 with Opus. A benchmark on 20 copies found the
@@ -86,11 +92,14 @@ the assignment and on how many answers are graphs or handwriting.
    `tareas/<name>/`, with `tools/nueva_tarea.py`. It opens that folder for you and says which file goes
    where: `enunciado.pdf` (statement), `solucion.pdf` (answer key), `criterios.md` (grading criteria),
    `preguntas_core.md`, the class list, and the submissions downloaded from Moodle, with how to get each.
-4. It checks the files (`tools/arranque.py`), then asks your settings one screen at a time and writes
-   them into the task's `politicas.md`: the comments' language (castellano, català or English), whether
-   to anonymize, whether you grade alone or with teaching assistants, how to answer the graders' doubts,
-   late work, copying and AI, and the general grading rules. From the second assignment on, it offers to
-   keep the earlier one's decisions. The session applies them; it never decides them.
+4. It checks the files (`tools/arranque.py`), then asks four questions in one screen: the comments'
+   language (castellano, català or English), whether to anonymize, whether you grade alone or with
+   teaching assistants, and how the comments address the students. Everything else (how to answer the
+   graders' doubts, late work, copying and AI, the comments' style, the general grading rules) starts
+   with a recommended answer, shown in one summary that you accept or change. A few things are asked
+   later, at the step that needs them (the deadline at step 8, say). From the second assignment on, one
+   question keeps the earlier one's decisions. Everything goes into the task's `politicas.md`. The
+   session applies it; it never decides it.
 5. It reminds you that the first run is a pilot, and follows `GRADING_GUIDE.md`, asking you every
    decision on screen. To resume later, open Claude Code in the workspace again and type `/corregir`.
 
@@ -107,11 +116,12 @@ To see the whole flow on invented data before using real submissions, run the ex
 | 1. Import | session | `anonymize_submissions.py --from <folder>` brings the Moodle download (or e-mailed files) into `entregas/`, without duplicates |
 | 2. Code, and anonymize if chosen | session, then TA | Coded copies in `anonimizadas/`, each with its group. The TA chooses, once, between anonymizing and the direct route, and confirms the groups the names could not settle |
 | 3. Rubric | session drafts, TA confirms | `rubrica.json` and an audit of the criteria (`correccion/auditoria.md`): what is ambiguous, what is expensive to grade |
-| 4. Pilot | session grades 8 to 10 copies, TA rules | Rulings in `correccion/decisiones.md`; the rubric adjusted, then frozen |
+| 4. Pilot | session grades 8 to 10 copies, TA rules | The TA grades three of them blind first (`calibracion.py`) and compares; rulings in `correccion/decisiones.md`; the rubric adjusted, then frozen. The approval (`piloto.py aprobar`) unlocks the rest of the class |
 | 5. First pass | session | One `sonnet_grader` per copy, in waves that can be resumed; numeric pre-check, omission check, similarity and AI signals |
 | 6. TA review and second pass | TA, then session | The TA answers the flags, on screen or in tables (`revision_ta.py`); `sonnet_final` reapplies the rulings where needed, or the pass is skipped |
-| 7. Final review | TA | Copying and AI proposals confirmed or reversed; a few unflagged copies checked at random; notes copied onto the originals in `final/` |
+| 7. Final review | TA | Copying and AI proposals confirmed or reversed, each with the page in front; the audit list (`auditoria.py`: unflagged copies, disagreements with the numeric pre-check, grades near the pass mark) checked; notes copied onto the originals in `final/` |
 | 8. Hand back | session prepares, TA uploads | `moodle.py` fills the grading worksheet and builds the feedback ZIPs; `comprobar_final.py` checks them; the TA uploads to Moodle |
+| After | session, then TA | `limpieza.py` deletes the copies of the students' work grading left behind, once the appeal period is over |
 
 "TA" is the person grading: usually the instructor alone. The steps marked TA are decisions the session
 must ask for, on screen. The grades the AI produces are drafts until a person has reviewed them.
@@ -140,14 +150,33 @@ Students' names are in three folders of every task folder: `entregas/` (submissi
 `estudiantes/` (the class list and the Moodle worksheet) and `final/` (the originals with the grading
 notes, and the upload files). Even the file names there identify students. The model never opens, lists
 or searches them, and never lists `tareas/` or a task folder as a whole (`nueva_tarea.py --lista` gives
-the tasks' names and progress). Six scripts
-read them and print only codes, groups and counts: `arranque.py`, `anonymize_submissions.py`,
-`notas_a_originales.py`, `moodle.py`, `hoja_grupos.py` and `comprobar_final.py`. The graders read only
-the coded copies in `anonimizadas/`, through the reading files.
+the tasks' names and progress). Seven scripts
+touch them and print only codes, groups and counts: `arranque.py`, `anonymize_submissions.py` (which
+also records Moodle's group ids from the download), `notas_a_originales.py`, `moodle.py`,
+`hoja_grupos.py` (the class list at step 0, the worksheet at step 8), `comprobar_final.py`, and
+`limpieza.py`, which only checks that the upload file exists. The graders read only the coded copies in
+`anonimizadas/`, through the reading files.
 
-This is enforced at two levels. The rule files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) tell the model
+This is enforced at three levels. The rule files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) tell the model
 what it may not do. In Claude Code, `.claude/settings.json` also denies the model's file tools any path
-in those folders, in every task, and refuses any shell command that names them.
+in those folders, in every task, and refuses any shell command that names them. And a hook,
+`tools/guardia.py`, wired in the same file, blocks the commands that would reach those files without
+naming them: recursive listings and searches (`find`, `ls -R`, `grep -r`…), globs into `tareas/`, and
+Glob or Grep inside it. The hook needs `python3` or `python` on the PATH; if neither is found it cannot
+run.
+
+Grading leaves copies of the students' work in the task folder (the coded copies, the reading files,
+page pictures, the graders' files), and Claude Code keeps a transcript of every session on your
+computer. After hand-back, `tools/limpieza.py` lists them and, once the appeal period is over, deletes
+them (`--borrar`; `--borrar-registros` for this task's transcripts, run from a terminal with Claude Code
+closed).
+
+The account matters too. This process uses a lot of tokens. A Claude Pro account will probably not be
+enough; we recommend a Max account or an institutional account from your university (Team, Enterprise
+or Education). Personal accounts (Pro, Max) and institutional ones come under different data terms:
+with a personal one, turn off training and check how long Anthropic keeps chats in its privacy policy;
+with an institutional one, the terms are those your university agreed. Ask your university whether it
+has approved the account for students' work.
 
 All the student work is inside `tareas/`, which is git-ignored: the workspace can be a git clone and be
 updated with `git pull` without any student file being committed. Keep the workspace out of synced
@@ -161,8 +190,8 @@ reverses each one. Every grade is a draft until the TA has gone through the flag
 - The settings block works only when the Claude Code session starts in the workspace. Started in a task
   folder or in a folder above, the session loads none of it. A task's name must not contain `entregas`,
   `estudiantes` or `final` (`nueva_tarea.py` refuses such names), since the block refuses every command that names them.
-- It cannot stop a program the session writes and runs, which is also how the six scripts read the
-  folders. The rules are instructions the model follows, not a sandbox. On Windows nothing blocks access
+- It cannot stop a program the session writes and runs, which is also how the seven scripts read the
+  folders. The hook is a second line of defence, not a sandbox. The rules are instructions the model follows, not a sandbox. On Windows nothing blocks access
   at the operating-system level.
 - The coded copies are sent to the model provider to be graded. On the direct route they keep the names
   written in them. Check your institution's rules and your agreement with the provider (data retention,
@@ -199,14 +228,20 @@ is optional, and a missing file means the defaults:
 - `moodle_zip_limit_mb`: the largest file your Moodle accepts for "Subir múltiples archivos de
   retroalimentación en un ZIP (Upload multiple feedback files in a zip)", in MB. Default 500;
   `moodle.py` keeps each ZIP 4% under it.
+- `moodle_decimal`: `","` or `"."`, the decimal separator of the grades written into the worksheet.
+  Leave it out (or `null`) and `moodle.py` takes the one the worksheet itself uses.
+- `cuenta` and `aprobacion_institucional`: written by the start-up, once per workspace, from your
+  answers to the account question (which Claude account, and whether the university approved it).
+  No tool uses them.
 
 From inside a task folder, `python -I ../../tools/curso.py .` prints the settings in force there.
 
 What the person grading decides goes in the task's `politicas.md`, copied from
-`plantillas/politicas.md` (the form, with every item to decide) and filled in by the start-up questions;
-then in the rubric, and in `criterios.md`. Most of `politicas.md` carries over to the next assignment
-(`nueva_tarea.py "<name>" --desde "<earlier task>"`, which the start-up offers); its last section,
-"## Esta tarea" (deadline, grace, e-mail, individual or group), is asked again for every task.
+`plantillas/politicas.md` (the form, with the recommended answers already in) and confirmed or changed
+by the start-up; then in the rubric, and in `criterios.md`. Most of `politicas.md` carries over to the
+next assignment (`nueva_tarea.py "<name>" --desde "<earlier task>"`, which the start-up offers); its
+last section, "## Esta tarea" (individual or group, e-mail, deadline, grace), starts blank for every
+task and is asked at the step that needs it.
 
 ## Folder and file names
 
@@ -241,7 +276,7 @@ The procedure was written in Spanish and the file names stayed in Spanish:
 ├── plantillas/
 │   └── politicas.md    the policy form, copied into each new task
 ├── .claude/
-│   ├── settings.json   denies the model access to the private folders
+│   ├── settings.json   denies the model access to the private folders; runs the guard hook
 │   ├── skills/corregir the start-up questions (/corregir)
 │   └── agents/         the two graders
 ├── tools/              the scripts (nueva_tarea.py creates a task)
@@ -261,9 +296,10 @@ Creada por Juan Carlos Cisneros Pinto y Gianmarco León Ciliotta.
 Espacio de trabajo para corregir tareas universitarias con un agente de IA, con una persona que revisa
 cada nota antes de que llegue a los estudiantes. Se descarga una vez y la sesión de IA se abre siempre en
 él: con `/corregir` pregunta en pantalla qué tarea corregir, le crea una carpeta (`tareas/<nombre>/`),
-dice qué archivos poner en ella, los comprueba y pregunta los ajustes (idioma de los comentarios,
-castellano, català o English; anonimizar o no; corregir solo o con asistentes; etc.), que se conservan de
-una tarea a la siguiente. Después sigue `GRADING_GUIDE.md`: codifica las entregas (y las anonimiza si se
+dice qué archivos poner en ella, los comprueba y pregunta los ajustes en una pantalla de cuatro preguntas
+(idioma de los comentarios, castellano, català o English; anonimizar o no; corregir solo o con
+asistentes; el trato a los estudiantes). El resto viene con un valor recomendado, que se acepta o se
+cambia en un resumen, y se conserva de una tarea a la siguiente. Después sigue `GRADING_GUIDE.md`: codifica las entregas (y las anonimiza si se
 elige), redacta una rúbrica que se confirma, corrige un piloto de 8 a 10 copias y solo después del visto
 bueno corrige el resto, con un corrector nuevo por copia. Unos scripts comprueban las cifras, las
 omisiones y las señales de copia y de IA; las dudas de los correctores se contestan en pantalla, una a
@@ -271,10 +307,12 @@ una, o en una tabla. Al final se generan la hoja
 de calificación y los ZIP de comentarios para Moodle.
 
 Requisitos: Python 3 con PyMuPDF; Tesseract solo para anonimizar; Word o LibreOffice para entregas en
-.docx. Solo se ha probado con Claude Code.
+.docx. Solo se ha probado con Claude Code. Este proceso consume muchos tokens. Con una cuenta Claude Pro
+probablemente no tendrá suficientes; se recomienda una cuenta Max o una cuenta institucional de su
+universidad (Team, Enterprise o Education), que además tiene otras condiciones de uso de los datos.
 
 Privacidad: `entregas/`, `estudiantes/` y `final/` de cada tarea quedan cerradas a la IA (las reglas de `AGENTS.md` y,
-en Claude Code, las de `.claude/settings.json`); solo seis scripts las leen y muestran únicamente códigos,
+en Claude Code, las de `.claude/settings.json`); solo siete scripts las tocan y muestran únicamente códigos,
 grupos y recuentos. Las notas de la IA son borradores para el TA, y nada sobre copia o IA llega a un
 estudiante sin su confirmación. Todo el trabajo de los estudiantes está en `tareas/`, que git ignora. Límites: el bloqueo solo funciona si
 la sesión empieza en el espacio de trabajo, no impide que la sesión ejecute un programa propio, y las copias codificadas se envían al proveedor

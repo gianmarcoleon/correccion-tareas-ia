@@ -22,6 +22,12 @@ optional; a missing file, or a missing key, gives the default:
                                      worksheet itself (its grades and maximum grades, else the
                                      language of its column titles: Spanish or Catalan ",",
                                      English "."). A test upload of one group confirms it.
+      "cuenta": null,                the Claude account used for grading, as the start-up's
+                                     once-per-workspace question records it ("Max",
+                                     "institucional", "Pro" or "API"). Used by no tool.
+      "aprobacion_institucional": null   whether the university has approved using that account
+                                     with students' work ("sí", "no lo sé" or "no"), from the
+                                     same question. Used by no tool.
     }
 
 The tools run with "python -I", which leaves the script's own folder off sys.path, so each tool
@@ -38,7 +44,8 @@ import re
 import sys
 
 WORKSPACE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the folder that holds tools/
-DEFAULTS = {"course_name": None, "student_id_pattern": None, "moodle_zip_limit_mb": 500, "moodle_decimal": None}
+DEFAULTS = {"course_name": None, "student_id_pattern": None, "moodle_zip_limit_mb": 500, "moodle_decimal": None,
+            "cuenta": None, "aprobacion_institucional": None}
 MARGIN = 0.96                       # 480 MB for Moodle's 500 MB: the margin the tools always kept
 
 # Spanish title (what the tools were tested with) -> English titles Moodle uses for the same column.
@@ -123,8 +130,9 @@ def load(ps, workspace=None):
     for k in DEFAULTS:
         if data.get(k) is not None:
             cfg[k] = data[k]
-    if cfg["course_name"] is not None and not isinstance(cfg["course_name"], str):
-        sys.exit("curso.json: course_name must be text or null")
+    for k in ("course_name", "cuenta", "aprobacion_institucional"):
+        if cfg[k] is not None and not isinstance(cfg[k], str):
+            sys.exit("curso.json: %s must be text or null" % k)
     if cfg["student_id_pattern"] is not None:
         if not isinstance(cfg["student_id_pattern"], str) or not cfg["student_id_pattern"].strip():
             sys.exit("curso.json: student_id_pattern must be a regular expression in quotes, or null")
@@ -163,5 +171,5 @@ if __name__ == "__main__":
         print("curso.json: %s" % ("the task's own" if src and os.path.dirname(src) == ps else
                                   "the workspace's (%s)" % src if src else "none found: the defaults"))
         for k in DEFAULTS:
-            print("  %-20s %s%s" % (k, json.dumps(cfg[k], ensure_ascii=False), "" if cfg[k] != DEFAULTS[k] else "  (default)"))
+            print("  %-25s %s%s" % (k, json.dumps(cfg[k], ensure_ascii=False), "" if cfg[k] != DEFAULTS[k] else "  (default)"))
         print("  feedback ZIPs built to at most %.0f MB" % (zip_limit(cfg)[1] / 1e6))
