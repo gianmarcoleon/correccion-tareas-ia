@@ -70,10 +70,8 @@ A short summary in Spanish is at the end ([Resumen en castellano](#resumen-en-ca
 - On a personal account (Pro or Max), turn off the use of your chats for training in your Claude
   account's privacy settings.
 
-In the course where this was developed, both grading passes together cost about $0.45 per copy at API
-prices with Sonnet as the grader, against $1.40 to $1.60 with Opus. A benchmark on 20 copies found the
-Sonnet graders as close to the TA-reviewed grades as Opus. Your figures will depend on the length of
-the assignment and on how many answers are graphs or handwriting.
+Cost and accuracy figures from the first tests, and the plan for a benchmark, are in the
+[Roadmap](https://github.com/gianmarcoleon/correccion-tareas-ia/wiki/Roadmap) on the wiki.
 
 ## Quick start
 

@@ -17,13 +17,7 @@ to another model: test it with its own calibration and a stability check
 before you rely on it.
 
 The graders run on Claude Sonnet 5.5 at high effort (set in
-`.claude/agents/`). In the course where this was developed, the first problem
-sets were graded with Claude Opus 5.5, and a benchmark on 20 copies found the
-Sonnet graders as close to the TA-reviewed grades as Opus. Both passes together
-cost about $0.45 per copy there, against $1.40–1.60 for Opus (API prices). The
-session that coordinates the graders can stay on Opus. Every figure this guide
-quotes from "the course where this was developed" comes from that one course;
-yours will differ.
+`.claude/agents/`). The session that coordinates the graders can stay on Opus.
 
 **The workspace and the task folders.** You download the template once: that folder is the
 workspace, and you always open Claude Code in it. Each assignment is a task folder inside it,
@@ -114,7 +108,7 @@ workspace/                    the template, downloaded once
 | `criterios.md` | The instructor's criteria as plain text. They usually come as a .docx: paste the text into a .md file, or ask the session to convert it. Always use the current .docx, because the criteria get revised. If an older .md is around, the session compares the two and shows you every difference. |
 | `preguntas_core.md` | The assignment often cites textbook exercises only by number. Copy their exact wording here, with screenshots in `preguntas_core/`, so the grading checks answers against what the students saw. Where the solution or the criteria ask for more than the question does, the question wins, and the ruling goes in `decisiones.md`. |
 | `politicas.md` | Copied from `plantillas/politicas.md` (or from an earlier task, keeping the decisions that carry over) and filled in by the start-up questions. Its last section, "## Esta tarea", is what belongs to this assignment only. |
-| `estudiantes/roster.csv` | The participants export from Moodle ("Participantes (Participants)"; `ARRANQUE.md` says how), with the columns Nombre, Apellido(s), Número de ID and Grupos ("S101 G4"). It must include every student whose work you grade. The anonymizer removes only the names it knows: in the course where this was developed, a roster with 95 of the 186 students let names through in 11 copies. The Grupos column is what names every output by group (`S101_G4_comentado.pdf`). |
+| `estudiantes/roster.csv` | The participants export from Moodle ("Participantes (Participants)"; `ARRANQUE.md` says how), with the columns Nombre, Apellido(s), Número de ID and Grupos ("S101 G4"). It must include every student whose work you grade. The anonymizer removes only the names it knows. The Grupos column is what names every output by group (`S101_G4_comentado.pdf`). |
 | `entregas/` | The submissions as downloaded, PDF or .docx. Step 1 brings them in from the folder where you unzipped Moodle's download, and those that came by e-mail from another. |
 
 Before the first assignment, install Claude Code and Python 3 with PyMuPDF
@@ -342,8 +336,7 @@ step in their label ("(asked at step 8)"); `arranque.py` counts them apart:
 
 With another tool, the session follows the same file by hand. Either way it does not start step 1
 until you have answered each item it needs or said "later". These questions are asked once, at
-the start or at their step, not copy by copy: in the course where this was developed, settling them
-copy by copy caused most of the back and forth in an earlier problem set.
+the start or at their step, not copy by copy.
 
 A resumed session ("continue at step 5") runs `arranque.py` too. It skips what is done, asks only
 what is still blank, still asks for anything missing that the next step needs, and repeats the pilot
@@ -539,11 +532,7 @@ of this task in the rubric (step 3), and only those are graded.
 The session reads `enunciado.pdf`, `preguntas_core.md`, `solucion.pdf` and
 `criterios.md`, and drafts `rubrica.json`. Each check follows what the
 question asks. Where the solution or the criteria ask for more, the session
-points it out. In one problem set of the course where this was developed that
-happened three times: the criteria asked for a budget line the question did not
-ask for, for two countries where the
-question asked for "algún país", and for an explanation through the model
-where any plausible explanation answered the question.
+points it out.
 
 ```json
 {
@@ -671,13 +660,12 @@ instead of after the whole class has been graded. It covers, for every check:
 4. **What it costs to grade.** How each answer is expected to arrive and how likely
    it is to be flagged: a number or a short typed statement (cheap: the pre-check
    finds it); a typed explanation (moderate: the grader must judge it); a graph, a
-   drawing or a table (costly: the grader must read images, and graph-heavy checks
-   produced most of the flags in an earlier problem set). Add the number of pictures the
+   drawing or a table (costly: the grader must read images). Add the number of pictures the
    questions are likely to bring. For every graph worth more than the smallest step,
    propose to score its elements instead of the whole picture: one check (or one failure
    code each) for the axes and labels, the curve or line asked for, the point or numbers
    asked for, and the shift between situations. A grader then says what is there instead
-   of judging how good the graph is, which is what produced most flags in an earlier problem set.
+   of judging how good the graph is.
 5. **Questions to swap.** If you choose the questions to grade at random, or have
    not fixed them yet, the audit says which questions to prefer and which to avoid,
    with the reason, and what the swap changes (coverage, weights). This is free to
@@ -779,10 +767,7 @@ expensive to repeat on a hundred and sixty.
 
    As a guide, if more than about one check in six is flagged, or more than one in
    twenty is `OTRO`, fix the rubric and grade the pilot again before going on:
-   running the whole class would repeat the problem in every copy. In the course where
-   this was developed, a problem set graded without a pilot ended, in one folder of 50
-   copies, with one flag in four checks, most of them about reading a graph or about two
-   valid readings of the same part.
+   running the whole class would repeat the problem in every copy.
 
    Stop rule: a check flagged in more than a third of the pilot copies is not graded for
    the class until it has a rule, a `caso` or a new failure code.
@@ -982,9 +967,8 @@ signals never change a grade and never appear in a comment to students. They are
 for you. The graders only note, in `observaciones`, concrete oddities a script cannot
 see (chat text addressed to the user, a change of language, a pasted passage).
 
-The thresholds in `similitud.py` come from a first calibration in the course where this
-was developed and sit at the top of the script. If the pilot shows it is loud or silent,
-tell the session to move them.
+The thresholds in `similitud.py` sit at the top of the script. If the pilot shows it is loud
+or silent, tell the session to move them.
 
 ### 6. Second pass
 
@@ -1067,12 +1051,8 @@ Optionally, the session runs a stability check: the second-pass graders
 again, with the same messages but with `<OUT>` set to
 `<P>/correccion/estabilidad`. It then compares the checks scored differently,
 the totals that changed and the suspicion scores. It costs as much as a
-second pass and shows how much of each grade depends on the grader. In the
-course where this was developed, a re-run with Opus changed 2% of checks and
-no total by more than 0,25 (out of 10); in the benchmark on 20 copies, two
-Sonnet first passes differed on 3% of checks and by 0,12 points per copy on
-average. A check that changes often needs a
-clearer ruling, and hand corrections from step 7 that the re-run does not
+second pass and shows how much of each grade depends on the grader. A check
+that changes often needs a clearer ruling, and hand corrections from step 7 that the re-run does not
 reproduce are missing from `decisiones.md`.
 
 ### 7. Final review (round 2)
@@ -1116,8 +1096,7 @@ reproduce are missing from `decisiones.md`.
    graders' files do not change, so reversing a decision later only takes the group out of
    those files.
 3. The audit list. Graders can be wrong with confidence: a misread criterion
-   produces no flags at all. In one re-run in the course where this was
-   developed, 6 of 840 checks changed without being flagged. After the pass whose
+   produces no flags at all. After the pass whose
    grades go to the students (the first, or the second if there was one), the
    session runs:
 
@@ -1141,16 +1120,13 @@ correction to one group goes into the table of calls in `decisiones.md`, so
 that a later run keeps it, or, at the very end, straight into its JSON file.
 Then run `finish_grading.py` again.
 
-Two rounds were enough for the first problem set graded this way. Add a third
-if the review changed many grades, or if a stability check (step 6) changes
-more than about 3% of checks or moves any total by more than 0,25. There, the
-rulings added after the first stability check cut the checks that changed
-between runs from 3,8% to 2,0%.
+Add a third round if the review changed many grades, or if a stability check
+(step 6) changes more than about 3% of checks or moves any total by more than
+0,25.
 
 **Review by cases, then copy by copy.** The flags of one check and one kind of doubt are
-usually the same question many times: in an earlier problem set, five checks held 60–65% of each folder's
-flags. So the TA first rules on cases, then on what is left, one copy at a time, on screen or in the
-table ("How the TA answers"):
+usually the same question many times. So the TA first rules on cases, then on what is left, one
+copy at a time, on screen or in the table ("How the TA answers"):
 
 ```
 python -I ../../tools/revision_ta.py casos .            # correccion/revision/casos.csv
@@ -1275,8 +1251,7 @@ groups.
 
    Save them as `grupos_moodle.txt` in the task folder; `moodle.py` merges
    it with the ids from the import and stops if two disagree. Never work out
-   an id from the numbering: in the course where this was developed, one group's id sat
-   between ids of other seminars, and a wrong id sends one group's PDF to
+   an id from the numbering: a wrong id sends one group's PDF to
    another group's students. "Descargar todas las entregas (Download all
    submissions)" has no folder for groups that sent their work by e-mail, and
    large downloads get cut off without warning, which is why some ids may be
@@ -1380,8 +1355,7 @@ graded in full). Run it again after any change.
    that have been modified more recently in Moodle than in the spreadsheet)"
    ticked. Without it, Moodle skips every student whose group submitted in
    Moodle, because the worksheet has no grading date for them and Moodle's
-   record counts as newer. In the course where this was developed it skipped
-   42 of 86 students. Uploading the same file again does no harm. The preview
+   record counts as newer. Uploading the same file again does no harm. The preview
    must list only your groups' students.
 2. The test ZIP: "Subir múltiples archivos de retroalimentación en un ZIP
    (Upload multiple feedback files in a zip)". Before anything is saved, the
@@ -1495,12 +1469,9 @@ when grading is over.
 
 ### Skipped work
 
-Graders can skip part of their reading and still report that they read
-everything. In the benchmark on 20 copies this happened to half the graders that
-read pages as separate images, and to none of those reading the files
-described above. A grader that handled three copies at once twice left a
-check out. `comprobar_omisiones.py` (steps 5 and 6) catches both cases in the
-session's logs and the grades. It also catches page numbers beyond the end
+Graders can skip part of their reading, or leave a check out, and still
+report that they read everything. `comprobar_omisiones.py` (steps 5 and 6)
+catches both in the session's logs and the grades. It also catches page numbers beyond the end
 of a copy, which would put a note on the wrong page of the original.
 
 ### Concurrency
@@ -1520,10 +1491,8 @@ They come from `similitud.py`, which sees only typed text, so a handwritten copy
 scores 0 ("not measured"). A solutions-manual score is only as good as the solutions the
 script sees: add last year's as `solucion_anterior.pdf` and list it in
 `referencias_copia`. Text copied from the textbook's statement makes two copies look
-alike: list the textbook PDF in `excluir_similitud`. The graders used to score these
-signals by judging the style, and in an earlier problem set they gave a 1 or more to nearly
-every copy;
-the script is quieter and each score has its evidence. It does not see stylistic cues a
+alike: list the textbook PDF in `excluir_similitud`. The script, not the graders, scores
+these signals, and each score has its evidence. It does not see stylistic cues a
 reader would (a change of language, text addressed to the user): the graders note those
 in `observaciones`.
 
@@ -1544,10 +1513,9 @@ cannot change it. Delete the file to have every group worked out again.
 
 The key links each code to a file name. If a coded file is renamed or moved
 out and a new file with the same name arrives, the new file would take the
-old code, and the notes of one group would land on another group's work. In
-the course where this was developed that happened once, with a file of the same
-common name from another group. The anonymizer stops when a coded file is gone, and holds back an incoming
-file with a coded file's name. `comprobar_final.py` compares every original
+old code, and the notes of one group would land on another group's work. The
+anonymizer stops when a coded file is gone, and holds back an incoming file
+with a coded file's name. `comprobar_final.py` compares every original
 with its copy before the upload.
 
 ### Open files
