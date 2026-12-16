@@ -147,8 +147,8 @@ each prints only codes, groups and counts:
 - `tools/notas_a_originales.py`, which copies the finished notes onto the
   original submissions (end of step 7);
 - `tools/moodle.py`, which prepares the upload to Moodle (step 8);
-- `tools/hoja_grupos.py`, which rewrites groups named with letters: the class
-  list at step 0, the worksheet at step 8;
+- `tools/hoja_grupos.py`, which rewrites Moodle's group names as S101 G1: the
+  class list at step 0, the worksheet at step 8;
 - `tools/comprobar_final.py`, the check before the upload (step 8);
 - `tools/limpieza.py`, the cleanup after hand-back, which of the private
   folders only checks that `final/moodle/calificaciones.csv` exists.
@@ -298,9 +298,14 @@ the session runs at the start of every session, new or resumed. It asks, in this
    files are there (OK), missing (MISSING), to look at (CHECK) or needed only later (LATER), and how
    far the grading has got. The session tells you in plain words and asks again until what step 1
    needs is there or you say "later".
-   If the class list writes its groups with letters (101A), the check says so, and the session
+   If no group in the class list is written like S101 G1, the check says so, and the session
    converts them now, before the import: `python -I ../../tools/hoja_grupos.py .` prints the
-   mapping, you confirm it, and the same command with `--write` rewrites the class list.
+   mapping, you confirm it, and the same command with `--write` rewrites the class list. Letters
+   (101A) follow the rule A = G1, B = G2… within each seminar. Any other name takes its seminar
+   from the members' seminar group in the class list ("12345-Seminari 101"); a name that holds a
+   number keeps it, and the rest are numbered in alphabetical order. For those, the class list
+   alone does not say which group is the team, so the session asks you for the assignment's grading
+   worksheet now as well: its Grupo column holds the team each student submits with.
 4. **The settings**, written into `politicas.md` as you answer. The template already holds the
    recommended answer of most items. On the first task, one screen of four questions: the
    comments' language (castellano, català or English), anonymizing or not, alone or with teaching
@@ -1224,10 +1229,10 @@ groups.
 1. The worksheet. In "Ver todos los envíos (View all submissions)", choose
    "Descargar hoja de calificaciones (Download grading worksheet)" and save the
    file as `estudiantes/hoja_calificaciones.csv` without opening it in the
-   session. It has every student's name. If the course names its groups with
-   letters (101A…), the class list was converted at step 0; the session now runs
+   session. It has every student's name. If the course's groups have other names
+   (101A, say), the class list was converted at step 0; the session now runs
    `python -I ../../tools/hoja_grupos.py .` again (a dry run, with the mapping
-   already confirmed, and `--mapa` if one was used), then adds `--write`. It
+   recorded then, and `--mapa` if one was used), then adds `--write`. It
    rewrites the Grupo column of the worksheet as S101 G1 and keeps the original.
 2. Check that the item "Individual or group assignment" of `politicas.md`
    matches the setting "Los estudiantes envían en grupos (Students submit in

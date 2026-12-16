@@ -252,15 +252,21 @@ the user chooses later.
   argument only. If the session ends before step 1, ask again.
 - `criterios.md` CHECK because only `criterios.docx` is there: offer to convert it (guide, "The
   workspace and the task folder", row `criterios.md`).
-- `estudiantes/roster.csv (groups)` CHECK: the class list writes its groups with letters (101A).
-  This is step 0, before the import: run `cd "tareas/<name>" && python -I ../../tools/hoja_grupos.py .`
-  (a dry run that prints the mapping, labels and counts only), show the mapping and ask (header
-  "Grupos", «Los grupos de la lista de clase se llaman con letras. Los convierto así: <two or three
-  lines of the mapping>. ¿Es correcto?»: «Sí, es correcto (Recomendado)» / «No: la numeración es
-  otra» (then ask in chat for the real one, write it in the task folder as `letras.csv`, columns
-  `letra` and `grupo`, and add `--mapa letras.csv` to both runs)). On «Sí», run it again with `--write`, and write item "Group labels in this course"
-  `letters, like 101A (hoja_grupos.py at step 0)` and item "Mapping" `the default rule, confirmed
-  <date>` (or `the --mapa file, confirmed <date>`).
+- `estudiantes/roster.csv (groups)` CHECK: no group in the class list is written like S101 G1 (they
+  are letters, like 101A, or other names). This is step 0, before the import:
+  run `cd "tareas/<name>" && python -I ../../tools/hoja_grupos.py .` (a dry run that prints the
+  mapping, group names, labels and counts only). If it says that no student's groups say which one
+  is their team, it needs the assignment's grading worksheet to tell the teams from the seminars:
+  ask the user to download it now (`ARRANQUE.md`, row "The grading worksheet"), save it as
+  `estudiantes/hoja_calificaciones.csv` without opening it, and run the dry run again. Show the
+  mapping and ask (header "Grupos", «Los grupos de Moodle no se llaman como S101 G1. Los convierto
+  así: <two or three lines of the mapping>. ¿Es correcto?»: «Sí, es correcto (Recomendado)» / «No: la
+  numeración es otra» (then ask in chat for the real one, write it in the task folder as `mapa.csv`,
+  columns `moodle` and `grupo`, and add `--mapa mapa.csv` to both runs)). A PROBLEM line (a team with
+  no seminar, two teams with one label) is settled the same way, in `mapa.csv`. On «Sí», run it again
+  with `--write`, and write item "Group labels in this course" `letters, like 101A (hoja_grupos.py at
+  step 0)` or `other names (hoja_grupos.py at step 0)` and item "Mapping" `the default rules,
+  confirmed <date>` (or `the --mapa file, confirmed <date>`).
 
 ## 5. The settings (d)
 
@@ -422,8 +428,9 @@ words.
   cada vez (Recomendado)» → `ask me each time` / «Se corrige por su cuenta» → `graded on their own` /
   «No se corrige» → `not graded`. Item "What to do".
 - header "Grupos", «¿Cómo se llaman los grupos en Moodle?»: «Como S101 G1 (Recomendado)» → `already
-  like S101 G1` / «Con letras, como 101A» → `letters, like 101A (hoja_grupos.py at step 0)`. Item
-  "Group labels in this course". With letters, section 4 converts the class list.
+  like S101 G1` / «Con letras, como 101A» → `letters, like 101A (hoja_grupos.py at step 0)` / «Con
+  otros nombres» → `other names (hoja_grupos.py at step 0)`. Item
+  "Group labels in this course". With letters or other names, section 4 converts the class list.
 
 Any other item still blank (one the user emptied, say), and not marked "(asked at step N)", is
 asked in chat, one at a time, with the item's own options as the examples.
@@ -587,8 +594,9 @@ overwrite each other. In the pilot add `--dir correccion/pasada1` to `casos`, `e
 because an item is blank or unreadable, ask that item (section 5, «Copia e IA»). Confirmations are
 recorded in `correccion/copias_confirmadas.csv`, which `comprobar_final.py` checks (its line 9).
 
-**Step 8.** Group labels written with letters were converted at step 0; run `hoja_grupos.py .` again
-once the worksheet is in, with the mapping already confirmed. The group ids come from the import
+**Step 8.** Groups with other names (101A, say) were converted at step 0; run `hoja_grupos.py .`
+again once the worksheet for the upload is in (with `--mapa mapa.csv` if step 0 used it): it applies
+the mapping recorded then, already confirmed. The group ids come from the import
 (`grupos_moodle.txt` in the private class-list folder, written at step 1); ask for the browser
 console method of `ARRANQUE.md` only if `moodle.py` says a graded group has no id (a group whose
 work came by e-mail, say). `moodle.py` takes the decimal separator from the worksheet (or from

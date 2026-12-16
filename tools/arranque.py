@@ -44,8 +44,9 @@ def header(path):
     return tablas.header(path)
 
 
-def letters_only(roster, cols):
-    """True when the class list has group labels and none is written like S101 G1 (101A instead)."""
+def no_labels(roster, cols):
+    """True when the class list has group labels and none is written like S101 G1 (101A or
+    other names instead)."""
     gcol = curso.column(cols, "Grupos")
     vals = [v for v in ((r.get(gcol) or "").strip() for r in tablas.read_rows(roster)) if v] if gcol else []
     return bool(vals) and not any(tablas.group_label(v) for v in vals)
@@ -237,10 +238,11 @@ def main():
     if os.path.exists(roster):
         cols, n = header(roster)
         need = curso.missing(cols, ("Nombre", "Apellido(s)", "Grupos"))
-        if not need and letters_only(roster, cols):
-            say("CHECK", "estudiantes/roster.csv (groups)", "its groups are written with a letter (101A), not like "
-                "S101 G1: before step 1, run %s and, once the user confirms the mapping, the same with --write"
-                % espacio.cmd("hoja_grupos.py", "."))
+        if not need and no_labels(roster, cols):
+            say("CHECK", "estudiantes/roster.csv (groups)", "no group is written like S101 G1 (they may be letters, "
+                "like 101A, or other names): before step 1, run %s and, once the user confirms the mapping, "
+                "the same with --write. For names other than 101A it also needs the assignment's grading "
+                "worksheet in estudiantes/hoja_calificaciones.csv" % espacio.cmd("hoja_grupos.py", "."))
         say("CHECK" if need else "OK", "estudiantes/roster.csv",
             "%d rows; missing columns: %s (download it again from Moodle; tested in Spanish)"
             % (n, curso.described(need)) if need else

@@ -19,12 +19,18 @@ only the reading is shared.
 Codes. The anonymizer gives the copies the codes G01, G02… and, past 99 copies, G100, G101…: every
 tool that finds a code in a text uses CODE (two digits or more), and code_order sorts them as
 numbers (G9 < G10 < G100), not as text.
+
+Groups. Every tool names a group "S101 G1" (group_label). A course whose Moodle groups have other
+names (101A, say) has them converted at step 0 by hoja_grupos.py, which records each
+Moodle name with its label in estudiantes/mapa_grupos.csv; group_map reads that file and
+moodle_label gives the label of any Moodle name.
 """
 import csv
 import io
 import os
 import re
 import sys
+import unicodedata
 
 CODE = re.compile(r"\bG\d{2,}\b")                       # a copy's code in a text: G01, G100…
 CODE_FILE = re.compile(r"G\d+")                          # a code as a file's stem (G01.json)
@@ -42,6 +48,33 @@ def group_label(text):
     """'S101 G1' from any usual spelling of a seminar group (s101g1, S101-G01…), or ''."""
     m = GROUP.search(text or "")
     return "S%s G%d" % (m.group(1), int(m.group(2))) if m else ""
+
+
+GROUP_MAP = "mapa_grupos.csv"       # in estudiantes/: Moodle's group name -> its label (hoja_grupos.py)
+
+
+def group_key(name):
+    """A Moodle group name as the map compares it: accents composed, case and spacing ignored."""
+    return " ".join(unicodedata.normalize("NFC", name or "").split()).casefold()
+
+
+def group_map(P):
+    """{group_key(Moodle name): 'S101 G3'} as hoja_grupos.py --write recorded it in
+    <task>/estudiantes/mapa_grupos.csv (and, from older tasks, letras_grupos.csv); {} if neither."""
+    est, out = os.path.join(P, "estudiantes"), {}
+    for name, col in (("letras_grupos.csv", "letra"), (GROUP_MAP, "moodle")):
+        path = os.path.join(est, name)
+        if os.path.exists(path):
+            for r in read_rows(path, (col, "grupo"), "estudiantes/" + name):
+                if (r.get(col) or "").strip() and group_label(r.get("grupo")):
+                    out[group_key(r[col])] = group_label(r["grupo"])
+    return out
+
+
+def moodle_label(name, mapa):
+    """The label of a Moodle group name: its own when it is written like S101 G1, else the one the
+    map recorded for it, else ''."""
+    return group_label(name) or mapa.get(group_key(name), "")
 
 
 def decode(raw):

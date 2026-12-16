@@ -65,8 +65,8 @@ group, and the copies keep their content (names included).
                 read unless you name the file here.
                 With a Grupos column, each copy's seminar group ('S101 G5')
                 is found and written to anonimizadas/grupos.csv. If the column has labels
-                and none is written like S101 G1 (letters, as 101A), it stops before
-                anything is done: run hoja_grupos.py on the class list first (step 0).
+                and none is written like S101 G1 (teams named 101A, or otherwise), it stops
+                before anything is done: run hoja_grupos.py on the class list first (step 0).
                 Any table here may come back from Excel saved with ';' or as cp1252.
 
 Options are checked first: an unknown or misspelt one (--dryrun) stops the run, nothing done.
@@ -218,8 +218,8 @@ LETTER_LABEL = re.compile(r'\b(\d{3})\s*([A-Za-z])\b')    # a group written with
 def read_roster(path):
     """Students' name tokens, their ID numbers, and each student's seminar group
     ('S101 G5', from the Grupos column; None if the export has none). Stops if the Grupos
-    column has labels and none of them is written like S101 G1 (letters, as 101A: run
-    hoja_grupos.py first)."""
+    column has labels and none of them is written like S101 G1 (teams named 101A, or
+    otherwise: run hoja_grupos.py first)."""
     with open(path, 'rb') as fh:
         txt, _, _ = tablas.decode(fh.read())  # saved again by Excel on Windows: cp1252
     delim = tablas.sniff(txt)
@@ -256,13 +256,14 @@ def read_roster(path):
         # Group labels like 101A are no one's data; any other form is not shown.
         sys.exit('roster.csv: none of the %d group labels in its Grupos (Groups) column is written like S101 G1%s, '
                  'so no copy could get its seminar group. Convert them first, before bringing in the submissions: '
-                 'python -I ../../tools/hoja_grupos.py . shows the mapping (A = G1, B = G2... unless --mapa says '
-                 'otherwise); once the user confirms it, the same command with --write rewrites the class list '
-                 '(the worksheet too, if it is there). Then run this again. Nothing done.'
-                 % (written, ' (they look like %s)' % ', '.join(sorted(letters)[:4]) if letters else ''))
+                 'python -I ../../tools/hoja_grupos.py . shows the mapping (for teams named other than 101A, it '
+                 'needs the assignment\'s grading worksheet in estudiantes/hoja_calificaciones.csv too); once the '
+                 'user confirms it, the same command with --write rewrites the class list (the worksheet too, if '
+                 'it is there). Then run this again. Nothing done.'
+                 % (written, ' (some look like %s)' % ', '.join(sorted(letters)[:4]) if letters else ''))
     if unread:
-        print('roster.csv: %d of %d students have a group label not written like S101 G1: they get no group '
-              '(hoja_grupos.py converts labels like 101A)' % (unread, written))
+        print('roster.csv: %d of %d students have no group label written like S101 G1: they get no group '
+              '(hoja_grupos.py converts other team names)' % (unread, written))
     return students, ids, groups
 
 
@@ -821,30 +822,21 @@ def is_submission(f):
 MOODLE_FOLDER = re.compile(r'^(.+?)_(\d{4,})_assignsubmission_([a-z]+)_?$', re.IGNORECASE)
 INCOMING = {}       # path of a PDF made from images -> the name it gets in entregas/
 PROBLEMS = []       # codes that failed or could not be replaced in this run: the exit status is 1
-LETTERS = None      # the letter mapping hoja_grupos.py applied to the class list, read once
-
-
-def letter_map(ps_dir):
-    """{'101A': 'S101 G1'} as hoja_grupos.py --write converted the class list (estudiantes/
-    letras_grupos.csv); None if the class list was never converted."""
-    path = os.path.join(ps_dir, 'estudiantes', 'letras_grupos.csv')
-    if not os.path.exists(path):
-        return None
-    return {r['letra'].strip().upper(): r['grupo'].strip()
-            for r in tablas.read_rows(path, ('letra', 'grupo'), 'estudiantes/letras_grupos.csv')}
+GROUPS = {}         # Moodle group name -> label, as hoja_grupos.py converted the class list, read once
 
 
 def folder_group(folder):
     """(group label, Moodle id, kind) of a folder of Moodle's download, or None. The label is
-    given only when it is a seminar group (S101 G1, or 101A converted as the class list was):
-    in an individual assignment the folder carries a student's name, which is never returned."""
+    given only when it is a seminar group (S101 G1, or another name, such as 101A, that
+    hoja_grupos.py converted in the class list): in an individual assignment the folder carries a
+    student's name, which is never returned."""
     m = MOODLE_FOLDER.match(os.path.basename(folder))
     if not m:
         return None
-    label = tablas.group_label(m.group(1))
-    if not label and LETTERS is not None and LETTER_LABEL.fullmatch(m.group(1).strip()):
-        import hoja_grupos
-        label = hoja_grupos.convert(m.group(1), LETTERS) or ''
+    label = tablas.moodle_label(m.group(1), GROUPS)
+    if not label and GROUPS and LETTER_LABEL.fullmatch(m.group(1).strip()):
+        import hoja_grupos           # a letter group no student of the class list is in: the same rule
+        label = hoja_grupos.convert(m.group(1), {}) or ''
     return label, m.group(2), m.group(3).lower()
 
 
@@ -852,8 +844,8 @@ def incoming_name(path):
     """The name a file brought in with --from gets in entregas/. Inside a folder of Moodle's
     download ('S101 G1_102758_assignsubmission_file'), the folder's label goes
     before the file's own name ('S101 G1 - entrega.pdf'): many groups send a file with the
-    same name, and the label gives the seminar group. A label written with a letter (101A)
-    is written as the class list was converted (S101 G1)."""
+    same name, and the label gives the seminar group. A team with another name (101A,
+    say) is written as hoja_grupos.py converted the class list (S101 G1)."""
     if path in INCOMING:
         return INCOMING[path]
     folder = os.path.dirname(path)
@@ -1375,8 +1367,8 @@ def main():
     out_dir = os.path.join(ps_dir, 'anonimizadas')
     tmp_dir = os.path.join(ent, '_tmp')
     key_path = os.path.join(ent, 'clave_grupos.csv')
-    global LETTERS
-    LETTERS = letter_map(ps_dir)
+    global GROUPS
+    GROUPS = tablas.group_map(ps_dir)
     if not os.path.exists(roster):
         sys.exit('No class list: save the participants export from Moodle as '
                  'estudiantes/roster.csv (ARRANQUE.md says how), then run this again.')

@@ -239,9 +239,13 @@ Y solo si falta alguno:
    Copie el resultado en un archivo `grupos_moodle.txt` en la carpeta de la tarea. Nunca deduzca un
    número a partir de los demás: un número equivocado manda el PDF de un grupo a otro.
 
-Los grupos tienen que llamarse como `S101 G1` (seminario y número de grupo). Si en su curso se llaman con
-letras (101A, por ejemplo), la comprobación del arranque lo ve en la lista de clase. La sesión le enseña
-cómo los convertiría (A = G1, B = G2… dentro de cada seminario), le pregunta si es correcto y convierte
+Dentro de las herramientas, los grupos se llaman como `S101 G1` (seminario y número de grupo). Si en su
+curso se llaman de otra forma, la comprobación del arranque lo ve en la lista de clase. Las letras (101A)
+pasan a G1, G2… en el orden A, B… dentro de cada seminario. Cualquier otro nombre toma el seminario del
+grupo de seminario que la lista de clase muestra para sus miembros; un nombre con un número conserva ese
+número, y los demás se numeran por orden alfabético. Con otros nombres, la sesión le pide además la hoja de
+calificaciones de la tarea desde el principio, porque su columna Grupo dice cuál de los grupos de cada
+estudiante es su equipo. La sesión le enseña cómo los convertiría, le pregunta si es correcto y convierte
 la lista de clase antes de traer las entregas. Al final convierte igual la hoja de calificaciones.
 
 ## 5. Los ajustes de la tarea: `politicas.md`
@@ -274,7 +278,7 @@ en el piloto. Si cambia algo después del arranque, escriba la fecha al lado.
 | Students without a group, or in two groups | Qué hacer con un estudiante sin grupo o en dos | Se lo pregunta a usted cada vez |
 | Copying and use of AI | Qué cuesta una copia, un copia y pega evidente de una IA y una sospecha de uso de IA; quién decide; el mensaje que leen los estudiantes | Una copia o un copia y pega de IA: un 0 en ese ejercicio; una sospecha: solo un aviso; decide usted. El mensaje, en el paso 7 |
 | General grading rules | Errores arrastrados, resultados sin desarrollo, gráficos, respuestas ilegibles, redondeo y unidades, puntos parciales | Un error arrastrado se penaliza una vez; sin desarrollo, la mitad de los puntos; ilegible, se lo marca a usted. Los gráficos, en el paso 3 |
-| Groups named with letters | Si los grupos se llaman con letras y cómo convertirlos | Como S101 G1; si son letras, se convierten en el paso 0 |
+| Group names | Cómo se llaman los grupos en Moodle y cómo convertirlos | Como S101 G1; otros nombres se convierten en el paso 0 |
 | Esta tarea | Lo que es solo de esta tarea: individual o en grupos, plazo, margen, si se aceptan entregas por correo y a qué buzón llegan, si se compara con otra carpeta de la misma tarea | Individual o en grupos y el correo, en el paso 1; plazo y margen, en el paso 8; no se compara |
 
 Los títulos están en inglés, y la sesión escribe sus respuestas en inglés, breves. Si las edita usted,
@@ -347,8 +351,8 @@ En una primera tarea son unos siete clics, más el nombre de la tarea; desde la 
    está, qué falta y qué puede esperar al final, y le recuerda que lo primero es un piloto de 8 a 10
    copias. Si falta algo que hace falta ya, pregunta: «Ya lo he puesto: compruébalo otra vez»,
    «Ayúdame a conseguirlo» o «Seguimos y lo pongo más tarde». También le pide la ruta de la carpeta
-   donde descomprimió las entregas (sección 4). Si la lista de clase tiene los grupos con letras, aquí le
-   pregunta si la conversión es correcta (sección 4).
+   donde descomprimió las entregas (sección 4). Si los grupos de la lista de clase no se llaman como
+   S101 G1, aquí le pregunta si la conversión es correcta (sección 4).
 7. **La primera pantalla de ajustes** (primera tarea): cuatro preguntas a la vez.
    1. El idioma de los comentarios (castellano, català o English); el recomendado es el idioma en que
       usted escribe.
@@ -437,7 +441,7 @@ la IA no avanza sin su respuesta.
 
 | Paso | Qué pasa | Qué le pregunta a usted |
 |---|---|---|
-| 0. Arranque | Crea o retoma la carpeta de la tarea, comprueba los archivos, convierte los grupos con letras de la lista de clase y hace los ajustes | Las pantallas de la sección 6.1 |
+| 0. Arranque | Crea o retoma la carpeta de la tarea, comprueba los archivos, convierte los nombres de grupo de la lista de clase y hace los ajustes | Las pantallas de la sección 6.1 |
 | 1. Importar | Trae las entregas de Moodle y del correo a `entregas/`, sin duplicados, y guarda los números de grupo de Moodle | Individual o en grupos, si no lo deduce; si acepta entregas por correo; qué hacer con un archivo apartado (mismo nombre, distinto tamaño) y con lo que señale la prueba previa |
 | 2. Codificar | Da a cada entrega un código y su grupo; anonimiza si usted lo eligió | El grupo de cada copia que no pudo averiguar, y cómo lo sabe; los grupos de la lista sin entrega; si anonimiza, los nombres que usted vea sin tapar |
 | 3. Rúbrica | Redacta la rúbrica y un informe sobre los criterios (qué es ambiguo, qué es costoso de corregir) | Una pregunta por cada punto del informe que necesite su decisión; los comentarios, las reglas y los gráficos; después, «¿Confirma la rúbrica?» |

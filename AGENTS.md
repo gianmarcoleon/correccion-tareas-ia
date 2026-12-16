@@ -49,9 +49,9 @@ teaching assistants. Talk to them in the language they write in (castellano by d
     - `tools/moodle.py`, which fills Moodle's grading worksheet and builds the feedback ZIPs in
       `final/moodle/`. The worksheet has students' names too. Never open it.
     - `tools/comprobar_final.py`, which checks everything before the upload.
-    - `tools/hoja_grupos.py`, which turns group labels written as letters (101A) into S101 G1 in
+    - `tools/hoja_grupos.py`, which turns Moodle's other group names (e.g., "101A") into S101 G1 in
       the class list (at step 0, before the import) and in the worksheet (step 8). It prints only
-      group labels and counts.
+      group names, labels and counts.
     - `tools/limpieza.py`, which after hand-back only checks that `final/moodle/calificaciones.csv`
       exists before it deletes the derived copies.
 

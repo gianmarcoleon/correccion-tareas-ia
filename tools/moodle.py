@@ -64,7 +64,8 @@ What it reads
       lines of a group selector in the course, copied from the page
       source), as ?group=… or groupid=… in a link, or at the start of the line followed by a
       comma, semicolon or tab ("102758,S101 G1"), or after the label ("S101 G1,102758"). Nothing is written if a graded group has no id,
-      two ids, or an id shared with another group.
+      two ids, or an id shared with another group. A group with another name in Moodle (101A,
+      say) is read under the label hoja_grupos.py gave it (estudiantes/mapa_grupos.csv).
   --moodle-zip: Moodle's own download; the group id is the number in each top folder's name,
       "S101 G1_102758_assignsubmission_file". Its local headers are read directly, so a download
       Moodle cut short still works.
@@ -98,6 +99,7 @@ only counts, group labels, Estado values and group-level paths, also when someth
 """
 import csv
 import glob
+import html
 import json
 import os
 import re
@@ -192,23 +194,39 @@ def decimal_of(cfg, header, records):
     return ".", "its column titles are in English"
 
 
-def group_ids(path, ids=None):
-    """{"S101 G1": {"102758"}} from any text with one group per line, added to ids."""
+def named(line, mapa):
+    """The label of the Moodle group a line names with a name hoja_grupos.py converted (101A, say:
+    the text of an <option>, or a field between commas, semicolons or tabs), or ''."""
+    if not mapa:
+        return ""
+    for part in re.findall(r">([^<>]+)<", line) + re.split(r"[,;\t]", line):
+        lab = mapa.get(tablas.group_key(html.unescape(part)))
+        if lab:
+            return lab
+    return ""
+
+
+def group_ids(path, ids=None, mapa=None):
+    """{"S101 G1": {"102758"}} from any text with one group per line, added to ids. mapa: the
+    names hoja_grupos.py converted (tablas.group_map), for groups not named like S101 G1."""
     ids = {} if ids is None else ids
     for line in open(path, encoding="utf-8-sig", errors="replace"):
         m = GROUP.search(line)
+        lab = label(m) if m else named(line, mapa)
         n = (re.search(r'(?:value|data-value|data-groupid)="(\d{5,})"', line)
              or re.search(r"[?&](?:group|groupid)=(\d{5,})\b", line)
              or re.match(r"\s*(\d{5,})\s*[,;\t]", line)
-             or (m and re.match(r"\s*[,;\t]\s*(\d{5,})\s*$", line[m.end():])))
-        if m and n:
-            ids.setdefault(label(m), set()).add(n.group(1))
+             or (m and re.match(r"\s*[,;\t]\s*(\d{5,})\s*$", line[m.end():]))
+             or (lab and not m and re.search(r"[,;\t]\s*(\d{5,})\s*$", line)))
+        if lab and n:
+            ids.setdefault(lab, set()).add(n.group(1))
     return ids
 
 
-def moodle_ids(path):
-    """{"S103 G4": "102782"} from the folder names of Moodle's own download. Reads the local
-    headers directly, so a download that Moodle cut short still works."""
+def moodle_ids(path, mapa=None):
+    """{"S103 G4": "102782"} from the folder names of Moodle's own download (a name hoja_grupos.py
+    converted is read through mapa). Reads the local headers directly, so a download that Moodle
+    cut short still works."""
     d, found, i = open(path, "rb").read(), {}, 0
     while True:
         i = d.find(b"PK\x03\x04", i)
@@ -219,10 +237,10 @@ def moodle_ids(path):
             name = d[i + 30:i + 30 + nl].decode("utf-8" if flag & 0x800 else "cp437")
         except UnicodeDecodeError:
             i += 4; continue
-        m = re.search(r"_(\d{5,})_assignsubmission_file/?$", name.split("/")[0])
-        g = GROUP.search(name.split("/")[0])
+        m = re.search(r"^(.*)_(\d{5,})_assignsubmission_file/?$", name.split("/")[0])
+        g = tablas.moodle_label(m.group(1), mapa or {}) if m else ""
         if m and g and "/" in name:
-            found.setdefault(label(g), set()).add(m.group(1))
+            found.setdefault(g, set()).add(m.group(2))
         i += 4
     return {g: s.pop() for g, s in found.items() if len(s) == 1}
 
@@ -428,12 +446,12 @@ def main():
     if mode == "grupos":
         if ids_file and not os.path.exists(os.path.join(ps, ids_file)):
             sys.exit("--grupos: %s not found" % ids_file)
-        ids, sources = {}, []
+        ids, sources, mapa = {}, [], tablas.group_map(ps)
         for shown, f in (("estudiantes/grupos_moodle.txt", os.path.join(ps, "estudiantes", "grupos_moodle.txt")),
                          (ids_file or "grupos_moodle.txt", os.path.join(ps, ids_file or "grupos_moodle.txt"))):
             if os.path.exists(f):
                 before = sum(len(v) for v in ids.values())
-                group_ids(f, ids)
+                group_ids(f, ids, mapa)
                 sources.append("%s (%d id(s) not already read)" % (shown, sum(len(v) for v in ids.values()) - before))
         print("group ids read from: %s" % ("; ".join(sources) or "nowhere: no ids file"))
         no_id = [g for g in groups if g not in ids]
@@ -442,7 +460,7 @@ def main():
         shared = sorted({g for g in groups if g in flat and list(flat.values()).count(flat[g]) > 1}, key=order)
         conflict = []
         if opt("--moodle-zip"):
-            known = moodle_ids(opt("--moodle-zip"))
+            known = moodle_ids(opt("--moodle-zip"), mapa)
             conflict = [g for g in groups if g in known and flat.get(g) != known[g]]
             print("Moodle download: ids for %d groups; %d of them graded, %d disagree with the ids file"
                   % (len(known), len([g for g in groups if g in known]), len(conflict)))

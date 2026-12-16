@@ -234,10 +234,14 @@ And only if one is missing:
    Copy the result into a file `grupos_moodle.txt` in the assignment's folder. Never work out a number from
    the others: a wrong number sends one group's PDF to another group.
 
-Groups must be named like `S101 G1` (seminar and group number). If your course names them with letters
-(101A, for instance), the start-up check sees it in the class list. The session shows you how it would
-convert them (A = G1, B = G2… within each seminar), asks whether that is right and converts the class list
-before bringing the submissions in. At the end it converts the grading worksheet the same way.
+Inside the tools, groups are named like `S101 G1` (seminar and group number). If your course names them
+another way, the start-up check sees it in the class list. Letters (101A) become G1, G2… in the order
+A, B… within each seminar. Any other name takes its seminar from the seminar group the class list
+shows for its members; a name that holds a number keeps it, and the rest are numbered in alphabetical
+order. For other names, the session also asks you for the assignment's grading worksheet
+at the start, because its Grupo column says which of a student's groups is their team. The session shows
+you how it would convert them, asks whether that is right and converts the class list before bringing
+the submissions in. At the end it converts the grading worksheet the same way.
 
 ## 5. The assignment's settings: `politicas.md`
 
@@ -269,7 +273,7 @@ change something after the start-up, write the date next to it.
 | Students without a group, or in two groups | What to do with a student with no group, or in two | It asks you each time |
 | Copying and use of AI | What copying, an obvious AI copy-paste and a suspicion of AI use cost; who decides; the message students read | Copying or an AI copy-paste: 0 on that exercise; a suspicion: a note only; you decide. The message, at step 7 |
 | General grading rules | Errors carried forward, results without working, graphs, illegible answers, rounding and units, partial credit | An error carried forward is penalized once; without the working, half the points; illegible, flagged for you. Graphs, at step 3 |
-| Groups named with letters | Whether groups are named with letters and how to convert them | Like S101 G1; letters are converted at step 0 |
+| Group names | How groups are named in Moodle and how to convert them | Like S101 G1; other names are converted at step 0 |
 | Esta tarea | What belongs to this assignment only: individual or group, deadline, grace, whether e-mailed submissions are accepted and which mailbox they reach, whether to compare with another folder of the same assignment | Individual or group and e-mail, at step 1; deadline and grace, at step 8; no comparison |
 
 The titles are in English, and the session writes its answers in English, briefly. If you edit them
@@ -341,8 +345,8 @@ A first assignment takes about seven clicks, plus its name; from the second one 
    there, what is missing and what can wait until the end, and reminds you that the first run is a pilot
    of 8 to 10 copies. If something needed now is missing, it asks: "I've put it there: check again",
    "Help me get it" or "Let's go on and I'll add it later". It also asks for the path of the folder where
-   you unzipped the submissions (section 4). If the class list has groups named with letters, this is
-   where it asks whether the conversion is right (section 4).
+   you unzipped the submissions (section 4). If the class list's groups are not named like S101 G1,
+   this is where it asks whether the conversion is right (section 4).
 7. **The first settings screen** (first assignment): four questions at once.
    1. The comments' language (castellano, català or English); the recommended one is the language you
       write in.
@@ -428,7 +432,7 @@ AI does not go on without your answer.
 
 | Step | What happens | What it asks you |
 |---|---|---|
-| 0. Start-up | Creates or resumes the assignment's folder, checks the files, converts the class list's letter groups and does the settings | The screens of section 6.1 |
+| 0. Start-up | Creates or resumes the assignment's folder, checks the files, converts the class list's group names and does the settings | The screens of section 6.1 |
 | 1. Import | Brings the submissions from Moodle and e-mail into `entregas/`, without duplicates, and saves Moodle's group numbers | Individual or group, if it cannot tell; whether e-mail is accepted; what to do with a file held back (same name, different size) and with anything the trial run reports |
 | 2. Code | Gives each submission a code and its group; anonymizes if you chose to | The group of each copy it could not work out, and how you know it; the class-list groups with no submission; if you anonymize, any name you see left uncovered |
 | 3. Rubric | Drafts the rubric and a report on the criteria (what is ambiguous, what is costly to grade) | One question per point of the report that needs your ruling; the comments, rules and graphs; then "Do you confirm the rubric?" |

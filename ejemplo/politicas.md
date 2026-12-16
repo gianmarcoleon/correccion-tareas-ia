@@ -64,7 +64,7 @@ the standard message, other groups' work, last year's solution.
 - Partial credit where the criteria are silent: only the values the criteria give
 - Anything the criteria ask for that the question does not: grade what the question asks
 
-## Groups named with letters
+## Group names
 
 - Group labels in this course (already like `S101 G1`; or letters, like 101A; or another form): already like S101 G1
 - Mapping: not needed

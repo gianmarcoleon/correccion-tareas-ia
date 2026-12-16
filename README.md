@@ -199,8 +199,10 @@ reverses each one. Every grade is a draft until the TA has gone through the flag
 - Graders disagree with each other and with themselves on borderline answers, especially graphs and
   handwriting. The pilot, the failure-code bank and the TA review exist because of this.
 - The similarity and AI signals are leads, not proof.
-- Group labels must have the form `S101 G1` (seminar and group). `tools/hoja_grupos.py` converts other
-  labels, but courses organized differently will need changes in the tools.
+- Inside the tools, groups are labelled `S101 G1` (seminar and group). `tools/hoja_grupos.py` converts
+  Moodle's other names (letters like 101A, or any other), taking each team's seminar from the
+  three-digit number of its members' seminar group in the class list. Assignments that students hand
+  in individually are not supported yet.
 - Cowork-style modes or a chat with the folder attached can see every subfolder and do not read these
   rules. Do not use them for this.
 

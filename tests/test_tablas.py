@@ -3,8 +3,8 @@ The shared pieces and the safety stops: tools/tablas.py (tables saved again by E
 G99), the option check and the privacy guard (tools/espacio.py), finish_grading.py's exit status and
 stops, the decimal separator in English, the pilot's approval (piloto.py aprobar), the costs of
 copying and AI from politicas.md (revision_ta.py copias / aplicar-copias, comprobar_final.py check 9),
-the list of changed scores, letter groups at step 0 (hoja_grupos.py and the anonymizer) and the
-import of images, other file types and Moodle's group ids.
+the list of changed scores, letter groups and other team names at step 0 (hoja_grupos.py, the
+anonymizer and moodle.py) and the import of images, other file types and Moodle's group ids.
 
     python -I tests/test_tablas.py
 
@@ -371,7 +371,7 @@ def test_letters_and_import():
     rows = tablas.read_rows(roster)
     check("--write converts the class list (cp1252 kept) and records the mapping",
           code == 0 and rows[2]["Grupos"] == "S101 G2" and rows[0]["Grupos_original"].endswith("101A")
-          and os.path.exists(os.path.join(P, PRIVATE, "letras_grupos.csv")))
+          and os.path.exists(os.path.join(P, PRIVATE, "mapa_grupos.csv")))
     code, out = run("anonymize_submissions.py", ".", "--from", src, "--sin-anonimizar", cwd=P)
     check("then the import runs", code == 0)
     if code:
@@ -396,6 +396,115 @@ def test_letters_and_import():
           "NOT IMPORTED" in out and "S101 G3" in out)
 
 
+# ------------------------------------------------------------------ teams with other names, seminar from the class list
+SHEET_HEAD = ["Identificador", "Nombre completo", "Número de ID", "Estado", "Grupo", "Calificación",
+              "Calificación máxima", "La calificación puede ser cambiada", "Última modificación (entrega)",
+              "Última modificación (calificación)"]
+# Teams named without their seminar: G2 keeps its number; Grupo A and Grupo B hold none, so they are
+# numbered after the numbers already taken in their seminar.
+TEAMS = [("Arnau", "Quiroga Velasco", "101", "Grupo A"), ("Berta", "Llobet Ferrán", "101", "Grupo A"),
+         ("Ciro", "Montiel Rubio", "101", "G2"), ("Dalia", "Sotomayor Ibarra", "101", "G2"),
+         ("Elena", "Prats Ruiz", "102", "Grupo B"), ("Fede", "Vidal Soler", "102", "Grupo B"),
+         ("Gala", "Ortiz Mena", "102", None)]
+NO_TEAM = "Not a member of any group, so unable to make submissions."
+TEAM_IDS = (("Grupo A", 104601), ("G2", 104602), ("Grupo B", 104603))
+LABEL_OF = {"Grupo A": "S101 G3", "G2": "S101 G2", "Grupo B": "S102 G1"}
+TEAM_LABELS = {"S101 G3": "104601", "S101 G2": "104602", "S102 G1": "104603"}
+
+
+def moodle_csv(rows):
+    """Rows as Moodle writes them: a field with a comma, a quote or a space between double quotes."""
+    q = lambda f: '"%s"' % f.replace('"', '""') if any(c in f for c in ',"\r\n ') else f
+    return "".join(",".join(q(f) for f in r) + "\n" for r in rows)
+
+
+def class_list(teams):
+    return moodle_csv([["Nombre", "Apellido(s)", "Número de ID", "Grupos"]] +
+                      [[n, s, "u90%04d" % i, "90001-Seminari %s" % sem + (", " + t if t else "")]
+                       for i, (n, s, sem, t) in enumerate(teams, 1)])
+
+
+def grading_sheet(teams):
+    return moodle_csv([SHEET_HEAD] + [["Participante %d" % (1000 + i), "%s %s" % (n, s), "u90%04d" % i,
+                                       "Enviado para calificar" if t else "Sin entrega", t or NO_TEAM, "",
+                                       "10,00", "Sí", "", ""] for i, (n, s, sem, t) in enumerate(teams, 1)])
+
+
+def test_named_teams():
+    import moodle
+    import zipfile
+    # a course like the one this was built for: S203 G7 next to the seminar group needs nothing
+    Q = os.path.join(WS, "tareas", "como_s101")
+    ours = [("Arnau", "Quiroga Velasco", "203", "S203 G7"), ("Berta", "Llobet Ferrán", "203", "S203 G7")]
+    write(os.path.join(Q, PRIVATE, ROSTER), class_list(ours))
+    write(os.path.join(Q, PRIVATE, "hoja_calificaciones.csv"), grading_sheet(ours))
+    code, out = run("hoja_grupos.py", ".", cwd=Q)
+    check("teams already written like S203 G7: no team needs a new label", code == 0 and "no team needs" in out)
+
+    P = os.path.join(WS, "tareas", "equipos")
+    est = os.path.join(P, PRIVATE)
+    roster, hoja = os.path.join(est, ROSTER), os.path.join(est, "hoja_calificaciones.csv")
+    sheet = grading_sheet(TEAMS)
+    write(roster, class_list(TEAMS))
+    code, out = run("hoja_grupos.py", ".", cwd=P)
+    check("other team names, no worksheet yet: asks for the worksheet",
+          code == 0 and "hoja_calificaciones.csv" in out and "no student's groups say" in out and "Arnau" not in out)
+    os.makedirs(os.path.join(P, "entregas"))
+    src = os.path.join(WS, "descarga_equipos")
+    for team, gid in TEAM_IDS:
+        pdf(os.path.join(src, "%s_%d_assignsubmission_file" % (team, gid), "entrega.pdf"), "respuesta del ejercicio uno")
+    code, out = run("anonymize_submissions.py", ".", "--from", src, "--sin-anonimizar", cwd=P)
+    check("the import stops until the teams are converted, pointing to hoja_grupos.py and the worksheet",
+          code == 1 and "hoja_grupos.py" in out and "hoja_calificaciones.csv" in out and "Arnau" not in out)
+
+    write(hoja, sheet)
+    code, out = run("hoja_grupos.py", ".", cwd=P)
+    check("with the worksheet: each team gets its members' seminar and a number (dry run)",
+          code == 0 and "S101 G2" in out and "S101 G3" in out and "S102 G1" in out and NO_TEAM in out
+          and "Arnau" not in out and "u900001" not in out)
+    code, out = run("hoja_grupos.py", ".", "--write", cwd=P)
+    rows = tablas.read_rows(roster)
+    check("--write: the class list gets the labels; a student with no team keeps their groups",
+          code == 0 and {r["Nombre"]: r["Grupos"] for r in rows} ==
+          {"Arnau": "S101 G3", "Berta": "S101 G3", "Ciro": "S101 G2", "Dalia": "S101 G2",
+           "Elena": "S102 G1", "Fede": "S102 G1", "Gala": "90001-Seminari 102"}
+          and rows[0]["Grupos_original"] == "90001-Seminari 101, Grupo A")
+    want = grading_sheet([(n, s, sem, LABEL_OF.get(t)) for n, s, sem, t in TEAMS])
+    check("--write: the worksheet changes in Grupo only", read(hoja) == want)
+    mapped = {r["moodle"]: r["grupo"] for r in tablas.read_rows(os.path.join(est, "mapa_grupos.csv"))}
+    check("the mapping is recorded in estudiantes/mapa_grupos.csv", mapped == LABEL_OF)
+    write(hoja, sheet)                       # step 8: a fresh worksheet, with Moodle's names again
+    code, out = run("hoja_grupos.py", ".", "--write", cwd=P)
+    check("step 8: a fresh worksheet is converted with the recorded mapping",
+          code == 0 and "already converted" in out and read(hoja) == want)
+
+    code, out = run("anonymize_submissions.py", ".", "--from", src, "--sin-anonimizar", cwd=P)
+    check("then the import runs", code == 0)
+    if code:
+        print(out)
+    ids = read(os.path.join(est, "grupos_moodle.txt"))
+    check("Moodle group ids from folders named after the teams, under their labels",
+          all("%s,%s" % kv in ids for kv in TEAM_LABELS.items()))
+    check("each copy gets its team's label", sorted(tablas.read_groups(P).values()) == sorted(TEAM_LABELS))
+    mapa = tablas.group_map(P)
+    txt = os.path.join(P, "ids_moodle.txt")
+    write(txt, '<option value="104601">Grupo A</option>\n104602,G2\nGrupo B;104603\n')
+    check("moodle.py reads group ids written with Moodle's names",
+          moodle.group_ids(txt, {}, mapa) == {g: {i} for g, i in TEAM_LABELS.items()})
+    zpath = os.path.join(WS, "descarga_equipos.zip")
+    with zipfile.ZipFile(zpath, "w") as zf:
+        for team, gid in TEAM_IDS:
+            zf.writestr("%s_%d_assignsubmission_file/entrega.pdf" % (team, gid), "x")
+    check("... and from the folder names of Moodle's ZIP", moodle.moodle_ids(zpath, mapa) == TEAM_LABELS)
+
+    bad = os.path.join(P, "mapa_mal.csv")
+    write(bad, "moodle,grupo\nGrupo A,S101 G2\nG2,S101 G2\n")
+    write(hoja, sheet)
+    code, out = run("hoja_grupos.py", ".", "--mapa", bad, "--write", cwd=P)
+    check("two teams with one label: PROBLEM, exit 1, nothing written",
+          code == 1 and "PROBLEM" in out and read(hoja) == sheet)
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="test_tablas_")
     try:
@@ -408,6 +517,7 @@ def main():
         test_changes()
         test_voste(tmp)
         test_letters_and_import()
+        test_named_teams()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("ALL OK" if not failures else "%d FAILURE(S)" % len(failures))

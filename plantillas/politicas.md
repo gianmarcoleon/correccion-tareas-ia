@@ -143,16 +143,19 @@ the recommended ones, and the session shows them again at step 3, beside the dra
 - Partial credit where the criteria are silent: only the values the criteria give
 - Anything the criteria ask for that the question does not: grade what the question asks (guide, step 3)
 
-## Groups named with letters
+## Group names
 
 The tools label groups `S101 G1` (seminar S plus digits, group G plus a number). If the course names
-its groups another way (101A, 101B…), `tools/hoja_grupos.py` rewrites the labels: in the class list at
-step 0, as soon as it is in the task folder (`arranque.py` says when it is needed), and in the
-worksheet at step 8. Its default rule is A = G1, B = G2… within each seminar; another numbering needs
-a `--mapa` file.
+its groups another way (101A, or any other name), `tools/hoja_grupos.py` rewrites the labels: in
+the class list at step 0, as soon as it is in the task folder (`arranque.py` says when it is
+needed), and in the worksheet at step 8. Its default rules: A = G1, B = G2… within each seminar; a
+name with a number keeps it as the group's number; the other names are numbered in alphabetical order. A
+team's seminar is its members' seminar group in the class list. Names other than 101A need the
+assignment's grading worksheet at step 0 too, to tell the teams from the seminars. Another
+numbering needs a `--mapa` file.
 
 - Group labels in this course (already like `S101 G1`; or letters, like 101A; or another form): already like S101 G1
-- Mapping: the default rule, A = G1, B = G2…, shown by `hoja_grupos.py` and confirmed at step 0
+- Mapping: the default rules, shown by `hoja_grupos.py` and confirmed at step 0
 
 ## Esta tarea
 
